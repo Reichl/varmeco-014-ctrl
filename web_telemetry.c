@@ -1,0 +1,75 @@
+#include "web_telemetry.h"
+#include <stdio.h>
+#include <unistd.h>
+#include <time.h>
+#include <sys/stat.h>
+
+void telemetry_init(void) {
+    mkdir(CSV_LOG_DIR, 0755);
+}
+
+void telemetry_update_1s(const SystemConfig *cfg,
+                         float t_fwe_soll, float t_fwe_ein, float t_fwe_aus, float t_fwe_zirk,
+                         float flow_l_min, float fws_pwm, bool zirk_on, uint32_t nn_steps,
+                         const SolarController *sol, float t_koll, float t_sol_vl,
+                         float t_sp_ko, float t_sp_ku, float t_sp_r1, float t_sp_r2,
+                         const HeatingCircuit *hg1, float t_hg1_vl, float t_hg1_rl,
+                         const HeatingCircuit *hg2, float t_hg2_vl, float t_hg2_rl,
+                         float t_aussen,
+                         const HeatSourceController *wq, float t_wq1_vl, float t_wq1_rl) {
+    (void)cfg;
+    time_t now = time(NULL);
+    struct tm tm_now;
+    localtime_r(&now, &tm_now);
+
+    // 1. Jede Sekunde: Live-JSON im RAM (/run) aktualisieren (0 Flash-Verschleiss!)
+    FILE *fp = fopen(JSON_STATUS_TMP, "w");
+    if (fp) {
+        fprintf(fp,
+            "{\n"
+            "  \"ts\": %ld,\n"
+            "  \"fws\": {\"soll\": %.1f, \"ein\": %.1f, \"aus\": %.1f, \"zirk\": %.1f, \"flow\": %.1f, \"pwm\": %.0f, \"zirk_on\": %d, \"nn_steps\": %u},\n"
+            "  \"solar\": {\"koll\": %.1f, \"vl\": %.1f, \"kol_pwm\": %.0f, \"hk_pwm\": %.0f, \"fg_v\": %d},\n"
+            "  \"speicher\": {\"ko\": %.1f, \"ku\": %.1f, \"r1\": %.1f, \"r2\": %.1f},\n"
+            "  \"hg1\": {\"on\": %d, \"soll\": %.1f, \"vl\": %.1f, \"rl\": %.1f, \"pwm\": %.0f, \"mix\": %d},\n"
+            "  \"hg2\": {\"on\": %d, \"soll\": %.1f, \"vl\": %.1f, \"rl\": %.1f, \"pwm\": %.0f, \"mix\": %d},\n"
+            "  \"aussen\": %.1f,\n"
+            "  \"wq\": {\"wq1_on\": %d, \"wq1_vl\": %.1f, \"wq1_rl\": %.1f, \"wq1_pwm\": %.0f, \"wq2_req\": %d, \"lock_s\": %u}\n"
+            "}\n",
+            (long)now,
+            t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f, zirk_on, nn_steps,
+            t_koll, t_sol_vl, sol->kol_pwm * 100.0f, sol->hk_pwm * 100.0f, sol->fg_valve_on,
+            t_sp_ko, t_sp_ku, t_sp_r1, t_sp_r2,
+            hg1->active, hg1->target_vl, t_hg1_vl, t_hg1_rl, hg1->pump_pwm * 100.0f, hg1->mixer_dir,
+            hg2->active, hg2->target_vl, t_hg2_vl, t_hg2_rl, hg2->pump_pwm * 100.0f, hg2->mixer_dir,
+            t_aussen,
+            wq->wq1_active, t_wq1_vl, t_wq1_rl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request, wq->wq1_lock_timer_s
+        );
+        fclose(fp);
+        rename(JSON_STATUS_TMP, JSON_STATUS_FILE);
+    }
+
+    // 2. Alle 10 Sekunden (oder sofort beim Warmwasserzapfen): Zeile in Tages-CSV anhaengen
+    static int csv_tick = 0;
+    if (++csv_tick >= 10 || flow_l_min > 0.5f) {
+        csv_tick = 0;
+        char csv_path[128];
+        snprintf(csv_path, sizeof(csv_path), "%s/varmeco_%04d-%02d-%02d.csv",
+                 CSV_LOG_DIR, tm_now.tm_year + 1900, tm_now.tm_mon + 1, tm_now.tm_mday);
+
+        bool is_new = (access(csv_path, F_OK) != 0);
+        FILE *cfp = fopen(csv_path, "a");
+        if (cfp) {
+            if (is_new) {
+                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req\n");
+            }
+            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d\n",
+                    tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
+                    t_aussen, t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f,
+                    t_koll, t_sol_vl, t_sp_ko, t_sp_ku, t_sp_r1, t_sp_r2,
+                    hg1->target_vl, t_hg1_vl, hg2->target_vl, t_hg2_vl,
+                    t_wq1_vl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request);
+            fclose(cfp);
+        }
+    }
+}
