@@ -5,6 +5,7 @@
 #include "solar.h"
 #include "heating.h"
 #include "heat_sources.h"
+#include "web_telemetry.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -25,6 +26,8 @@ int main(void) {
 
     printf("=== Varmeco/Sandler SYSTEM 014-2 (Odroid-U3) ===\n");
     if (!hal_init_all()) { fprintf(stderr, "[FEHLER] Hardware-Init!\n"); return 1; }
+
+    telemetry_init();
 
     SystemConfig cfg;
     config_load(&cfg);
@@ -138,7 +141,18 @@ int main(void) {
             lcd_update_system(&lcd, &cfg, t_soll, t_ein, t_aus, hal_get_temp(SENS_FWE_ZIRK), flow, fws_pwm, zirk_on, train_steps,
                 &solar, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SP_KO), hal_get_temp(SENS_SP_R2),
                 &hg1, &hg2, hal_get_temp(SENS_AUSSEN), &wq, hal_get_temp(SENS_WQ1_VL));
-        }
+            // D) Web- & CSV-Telemetrie
+            telemetry_update_1s(&cfg,
+                t_soll, t_ein, t_aus, hal_get_temp(SENS_FWE_ZIRK),
+                flow, fws_pwm, zirk_on, train_steps,
+                &solar, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SOL_VL),
+                hal_get_temp(SENS_SP_KO), hal_get_temp(SENS_SP_KU),
+                hal_get_temp(SENS_SP_R1), hal_get_temp(SENS_SP_R2),
+                &hg1, hal_get_temp(SENS_HG1_VL), hal_get_temp(SENS_HG1_RL),
+                &hg2, hal_get_temp(SENS_HG2_VL), hal_get_temp(SENS_HG2_RL),
+                hal_get_temp(SENS_AUSSEN),
+                &wq, hal_get_temp(SENS_WQ1_VL), hal_get_temp(SENS_WQ1_RL));
+	}
         usleep(10000);
     }
 

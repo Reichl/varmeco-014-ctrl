@@ -1,1 +1,1 @@
-gcc -O2 -Wall -Wextra main.c fws_modules.c solar.c heating.c heat_sources.c hal_gpio.c hal_sensors.c lcd_ui.c lcd_menu.c config.c -o varmeco_ctrl -lm -lpthread -lgpiod
+gcc -O2 -Wall -Wextra main.c fws_modules.c solar.c heating.c heat_sources.c hal_gpio.c hal_sensors.c lcd_ui.c lcd_menu.c config.c web_telemetry.c -o varmeco_ctrl -lm -lpthread -lgpiod
