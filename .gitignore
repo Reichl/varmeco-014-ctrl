@@ -1,0 +1,5 @@
+varmeco_ctrl
+*.o
+*.bin
+*.tmp
+*.tar.gz
