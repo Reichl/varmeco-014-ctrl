@@ -156,18 +156,38 @@ uint8_t hw_read_keys(void) {
 
 void* ssr_pwm_thread(void* arg) {
     (void)arg;
+    enum gpiod_line_value last_vals[SSR_COUNT];
+    for (int i = 0; i < SSR_COUNT; i++) last_vals[i] = GPIOD_LINE_VALUE_INACTIVE;
+
     while (g_running) {
         for (int w = 0; w < 50 && g_running; w++) {
             float thr = (float)w / 50.0f;
+            enum gpiod_line_value new_vals[SSR_COUNT];
+            bool changed = false;
+
             for (int ch = 0; ch < SSR_COUNT; ch++) {
                 float d = apply_man_duty(s_ssr_map[ch], s_ssr_duty[ch]);
                 if (d > 0.01f && d < 0.15f) d = 0.15f;
-                set_exp1(s_off_ssr[ch], (d > 0.01f && thr < d));
+                new_vals[ch] = (d > 0.01f && thr < d) ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE;
+                if (new_vals[ch] != last_vals[ch]) changed = true;
+            }
+
+            // Nur auf den I2C-Bus schreiben, wenn sich mindestens 1 Ausgang geaendert hat!
+            if (changed && s_req_exp1) {
+                pthread_mutex_lock(&s_i2c_mutex);
+                gpiod_line_request_set_values_subset(s_req_exp1, SSR_COUNT, s_off_ssr, new_vals);
+                pthread_mutex_unlock(&s_i2c_mutex);
+                memcpy(last_vals, new_vals, sizeof(new_vals));
             }
             usleep(20000);
         }
     }
-    for (int ch = 0; ch < SSR_COUNT; ch++) set_exp1(s_off_ssr[ch], false);
+    for (int ch = 0; ch < SSR_COUNT; ch++) last_vals[ch] = GPIOD_LINE_VALUE_INACTIVE;
+    if (s_req_exp1) {
+        pthread_mutex_lock(&s_i2c_mutex);
+        gpiod_line_request_set_values_subset(s_req_exp1, SSR_COUNT, s_off_ssr, last_vals);
+        pthread_mutex_unlock(&s_i2c_mutex);
+    }
     return NULL;
 }
 

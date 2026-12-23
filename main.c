@@ -50,7 +50,12 @@ int main(void) {
     bool was_tap = false, learned = false;
 
     while (g_running) {
-        if (++tick_20ms >= TICKS_20MS) { tick_20ms = 0; hal_update_fast_sensors(); }
+	int fast_interval = (g_flow_l_min > FWS_MIN_FLOW_L_MIN || zirk.state == ZIRK_RUNNING) ? 2 : 10;
+    	if (++tick_20ms >= fast_interval) {
+        tick_20ms = 0;
+        hal_update_fast_sensors();
+    	}
+
         bool zirk_on = zirk_update_10ms(&zirk, &g_cfg, g_flow_l_min, hal_get_temp(SENS_FWE_EIN), hal_get_temp(SENS_FWE_ZIRK), t_soll);
 
         if (++tick_50ms >= TICKS_50MS) {
