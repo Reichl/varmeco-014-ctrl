@@ -1,66 +1,75 @@
 #include "fws_control.h"
 #include <stdio.h>
 
-typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
+typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_MAN, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
 typedef struct { const char *label; MenuItemType type; void *ptr; float min_v, max_v, step; } MenuItem;
 
-static int build_menu(SystemConfig *cfg, MenuItem *items, int max_items) {
+static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     int n = 0;
-    #define ADD_F(lbl, p, mn, mx, st) if(n<max_items) items[n++] = (MenuItem){lbl, ITEM_FLOAT, p, mn, mx, st}
-    #define ADD_B(lbl, p)             if(n<max_items) items[n++] = (MenuItem){lbl, ITEM_BOOL,  p, 0, 1, 1}
-    #define ADD_U(lbl, p, mn, mx, st) if(n<max_items) items[n++] = (MenuItem){lbl, ITEM_U16,   p, mn, mx, st}
+    #define ADD_F(l,p,mn,mx,st) if(n<max) items[n++]=(MenuItem){l,ITEM_FLOAT,p,mn,mx,st}
+    #define ADD_B(l,p)          if(n<max) items[n++]=(MenuItem){l,ITEM_BOOL,p,0,1,1}
+    #define ADD_U(l,p,mn,mx,st) if(n<max) items[n++]=(MenuItem){l,ITEM_U16,p,mn,mx,st}
+    #define ADD_M(l,p)          if(n<max) items[n++]=(MenuItem){l,ITEM_MAN,p,0,2,1}
 
-    ADD_B("HG1 Freigabe",       &cfg->hg1_enabled);
-    ADD_F("HG1 Steigung",       &cfg->hg1_slope,      0.1f, 3.0f, 0.1f);
-    ADD_F("HG1 Parallel (K)",   &cfg->hg1_parallel, -10.0f, 30.0f, 0.5f);
-    ADD_F("HG1 Min-VL (C)",     &cfg->hg1_min_vl,    15.0f, 45.0f, 1.0f);
-    ADD_F("HG1 Max-VL (C)",     &cfg->hg1_max_vl,    25.0f, 75.0f, 1.0f);
-    ADD_F("HG1 Sommer-Aus (C)", &cfg->hg1_summer_off,10.0f, 30.0f, 0.5f);
+    // 1. Heizkurven & Kennlinien (Scan S. 9-10, 27)
+    ADD_B("HG1 Freigabe", &cfg->hg1_enabled); ADD_F("HG1 Steigung", &cfg->hg1_slope, 0.1f, 3.0f, 0.1f);
+    ADD_F("HG1 Parallel", &cfg->hg1_parallel, -10.0f, 30.0f, 0.5f); ADD_F("HG1 Min-VL", &cfg->hg1_min_vl, 15.0f, 45.0f, 1.0f);
+    ADD_F("HG1 Max-VL", &cfg->hg1_max_vl, 25.0f, 75.0f, 1.0f); ADD_F("HG1 Sommer-Aus", &cfg->hg1_summer_off, 10.0f, 30.0f, 0.5f);
+    ADD_F("HG1 Pmin (%)", &cfg->hg1_pmin, 0.2f, 1.0f, 0.05f); ADD_F("HG1 Mixer-Gain", &cfg->hg1_mixer_gain, 0.5f, 10.0f, 0.5f);
 
-    ADD_B("HG2 Freigabe",       &cfg->hg2_enabled);
-    ADD_F("HG2 Steigung",       &cfg->hg2_slope,      0.1f, 3.0f, 0.1f);
-    ADD_F("HG2 Parallel (K)",   &cfg->hg2_parallel, -10.0f, 30.0f, 0.5f);
-    ADD_F("HG2 Min-VL (C)",     &cfg->hg2_min_vl,    15.0f, 55.0f, 1.0f);
-    ADD_F("HG2 Max-VL (C)",     &cfg->hg2_max_vl,    30.0f, 80.0f, 1.0f);
-    ADD_F("HG2 Sommer-Aus (C)", &cfg->hg2_summer_off,10.0f, 30.0f, 0.5f);
+    ADD_B("HG2 Freigabe", &cfg->hg2_enabled); ADD_F("HG2 Steigung", &cfg->hg2_slope, 0.1f, 3.0f, 0.1f);
+    ADD_F("HG2 Parallel", &cfg->hg2_parallel, -10.0f, 30.0f, 0.5f); ADD_F("HG2 Min-VL", &cfg->hg2_min_vl, 15.0f, 55.0f, 1.0f);
+    ADD_F("HG2 Max-VL", &cfg->hg2_max_vl, 30.0f, 80.0f, 1.0f); ADD_F("HG2 Sommer-Aus", &cfg->hg2_summer_off, 10.0f, 30.0f, 0.5f);
+    ADD_F("HG2 Pmin (%)", &cfg->hg2_pmin, 0.2f, 1.0f, 0.05f); ADD_F("HG2 Mixer-Gain", &cfg->hg2_mixer_gain, 0.5f, 10.0f, 0.5f);
 
-    ADD_F("FWE Std-Soll (C)",   &cfg->fwe_t_soll_default, 30.0f, 60.0f, 0.5f);
-    ADD_F("FWE Max-Schutz (C)", &cfg->fwe_max_temp,       50.0f, 70.0f, 1.0f);
-    ADD_U("Zirk Laufzeit (s)",  &cfg->zirk_run_time_s,    30, 600, 15);
-    ADD_F("Solar dT-Ein (K)",   &cfg->sol_dt_on,           3.0f, 20.0f, 0.5f);
-    ADD_F("Solar dT-Aus (K)",   &cfg->sol_dt_off,          1.0f, 15.0f, 0.5f);
-    ADD_F("Solar SP-Max (C)",   &cfg->sol_max_sp_ko,      60.0f, 95.0f, 1.0f);
-    ADD_F("HV Start-VL (C)",    &cfg->wq1_start_vl,       50.0f, 75.0f, 1.0f);
-    ADD_F("HV Ziel-VL (C)",     &cfg->wq1_target_vl,      65.0f, 88.0f, 1.0f);
-    ADD_B("WQ2 (WP) Freigabe",  &cfg->wq2_enabled);
+    // 2. FWS, Solar & HV (Scan S. 7-21)
+    ADD_F("FWE Std-Soll", &cfg->fwe_t_soll_default, 30.0f, 60.0f, 0.5f);
+    ADD_F("Zirk Diff-Aus", &cfg->zirk_stop_hyst_k, 2.0f, 15.0f, 0.5f);
+    ADD_U("Zirk Lauf (s)", &cfg->zirk_run_time_s, 30, 600, 15);
+    ADD_F("Solar dT-Ein", &cfg->sol_dt_on, 4.0f, 20.0f, 0.5f); ADD_F("Solar dT-Aus", &cfg->sol_dt_off, 2.0f, 15.0f, 0.5f);
+    ADD_F("Solar Pmin (%)", &cfg->sol_pmin, 0.1f, 1.0f, 0.05f); ADD_F("Solar Ueber-Ein", &cfg->sol_excess_on, 75.0f, 105.0f, 1.0f);
+    ADD_F("HV BTemp-Min", &cfg->wq1_btemp_min, 45.0f, 75.0f, 1.0f); ADD_F("HV Hysterese", &cfg->wq1_hyst, 2.0f, 15.0f, 1.0f);
+    ADD_F("HV Pmin (%)", &cfg->wq1_pmin, 0.2f, 1.0f, 0.05f); ADD_F("HV Ueber-Ein", &cfg->wq1_excess_on, 75.0f, 92.0f, 1.0f);
+    ADD_U("HV Sperre (min)", &cfg->wq1_lock_min, 0, 120, 5); ADD_B("WQ2 (WP) Frei", &cfg->wq2_enabled);
 
-    static const char *snames[30] = {
-        "FWE Mo-Fr Z1","FWE Mo-Fr Z2","FWE Mo-Fr Z3","FWE Mo-Fr Z4","FWE Mo-Fr Z5",
-        "FWE Sa-So Z1","FWE Sa-So Z2","FWE Sa-So Z3","FWE Sa-So Z4","FWE Sa-So Z5",
-        "HG1 Mo-Fr Z1","HG1 Mo-Fr Z2","HG1 Mo-Fr Z3","HG1 Mo-Fr Z4","HG1 Mo-Fr Z5",
-        "HG1 Sa-So Z1","HG1 Sa-So Z2","HG1 Sa-So Z3","HG1 Sa-So Z4","HG1 Sa-So Z5",
-        "HG2 Mo-Fr Z1","HG2 Mo-Fr Z2","HG2 Mo-Fr Z3","HG2 Mo-Fr Z4","HG2 Mo-Fr Z5",
-        "HG2 Sa-So Z1","HG2 Sa-So Z2","HG2 Sa-So Z3","HG2 Sa-So Z4","HG2 Sa-So Z5"
+    // 3. Fühler-Korrektur (Scan S. 4)
+    ADD_F("TF01 WQ1-VL Korr", &cfg->sensor_corr[3], -10.0f, 10.0f, 0.5f);
+    ADD_F("TF06 FWE-Ein Korr", &cfg->sensor_corr[0], -10.0f, 10.0f, 0.5f);
+    ADD_F("TF07 FWE-Aus Korr", &cfg->sensor_corr[1], -10.0f, 10.0f, 0.5f);
+    ADD_F("TF09 Koll Korr", &cfg->sensor_corr[12], -10.0f, 10.0f, 0.5f);
+
+    // 4. Handbetrieb Ausgänge (Scan S. 5-6)
+    static const char *onames[OUT_COUNT] = {
+        "Hand: PUMP_FW","Hand: PUMP_ZR","Hand: SOL-KOL-P","Hand: SOL-HK-P","Hand: SOL-FG-V",
+        "Hand: HG1-P","Hand: HG1-MI-UP","Hand: HG1-MI-DN","Hand: HG2-P","Hand: HG2-MI-UP",
+        "Hand: HG2-MI-DN","Hand: WQ1-P","Hand: WQ1-FG-V","Hand: WQ2-AF"
     };
-    for (int d = 0; d < 2; d++) for (int s = 0; s < 5; s++)
-        if (n < max_items) items[n++] = (MenuItem){snames[d*5+s], ITEM_SLOT_FWE, &cfg->sched_fwe[d][s], 30.0f, 60.0f, 0.5f};
-    for (int d = 0; d < 2; d++) for (int s = 0; s < 5; s++)
-        if (n < max_items) items[n++] = (MenuItem){snames[10+d*5+s], ITEM_SLOT_HG, &cfg->sched_hg1[d][s], -15.0f, 10.0f, 0.5f};
-    for (int d = 0; d < 2; d++) for (int s = 0; s < 5; s++)
-        if (n < max_items) items[n++] = (MenuItem){snames[20+d*5+s], ITEM_SLOT_HG, &cfg->sched_hg2[d][s], -15.0f, 10.0f, 0.5f};
+    for (int i = 0; i < OUT_COUNT; i++) ADD_M(onames[i], &cfg->manual_mode[i]);
+
+    // 5. Wochenprogramme (30 Slots)
+    static const char *snames[30] = {
+        "FWE WT Z1","FWE WT Z2","FWE WT Z3","FWE WT Z4","FWE WT Z5","FWE WE Z1","FWE WE Z2","FWE WE Z3","FWE WE Z4","FWE WE Z5",
+        "HG1 WT Z1","HG1 WT Z2","HG1 WT Z3","HG1 WT Z4","HG1 WT Z5","HG1 WE Z1","HG1 WE Z2","HG1 WE Z3","HG1 WE Z4","HG1 WE Z5",
+        "HG2 WT Z1","HG2 WT Z2","HG2 WT Z3","HG2 WT Z4","HG2 WT Z5","HG2 WE Z1","HG2 WE Z2","HG2 WE Z3","HG2 WE Z4","HG2 WE Z5"
+    };
+    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[d*5+s],ITEM_SLOT_FWE,&cfg->sched_fwe[d][s],30.0f,60.0f,0.5f};
+    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[10+d*5+s],ITEM_SLOT_HG,&cfg->sched_hg1[d][s],-15.0f,10.0f,0.5f};
+    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[20+d*5+s],ITEM_SLOT_HG,&cfg->sched_hg2[d][s],-15.0f,10.0f,0.5f};
     return n;
 }
 
 void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char *l1, char *l2) {
-    MenuItem items[64];
-    build_menu((SystemConfig*)cfg, items, 64);
+    MenuItem items[96]; build_menu((SystemConfig*)cfg, items, 96);
     MenuItem *it = &items[lcd->menu_idx];
     snprintf(l1, 32, ">%-19.19s", it->label);
-
-    if (it->type == ITEM_FLOAT) snprintf(l2, 32, " %c %6.1f           ", lcd->edit_stage ? '*' : ' ', *(float*)it->ptr);
-    else if (it->type == ITEM_BOOL) snprintf(l2, 32, " %c %-4s             ", lcd->edit_stage ? '*' : ' ', *(bool*)it->ptr ? "EIN" : "AUS");
-    else if (it->type == ITEM_U16) snprintf(l2, 32, " %c %5u            ", lcd->edit_stage ? '*' : ' ', *(uint16_t*)it->ptr);
-    else {
+    char ed = lcd->edit_stage ? '*' : ' ';
+    if (it->type == ITEM_FLOAT) snprintf(l2, 32, " %c %6.2f           ", ed, *(float*)it->ptr);
+    else if (it->type == ITEM_BOOL) snprintf(l2, 32, " %c %-4s             ", ed, *(bool*)it->ptr ? "EIN" : "AUS");
+    else if (it->type == ITEM_U16) snprintf(l2, 32, " %c %5u            ", ed, *(uint16_t*)it->ptr);
+    else if (it->type == ITEM_MAN) {
+        const char *mstr[3] = {"AUTO", "AUS ", "EIN "};
+        snprintf(l2, 32, " %c %-4s             ", ed, mstr[(*(uint8_t*)it->ptr) % 3]);
+    } else {
         TimeSlot *ts = (TimeSlot*)it->ptr;
         char c1 = (lcd->edit_stage == 1) ? '*' : ' ', c2 = (lcd->edit_stage == 2) ? '*' : ' ';
         if (ts->hour >= 24) snprintf(l2, 32, " %c--:-- (Inaktiv)   ", c1);
@@ -73,47 +82,42 @@ void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char 
 bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
     if (pressed == 0) return false;
     lcd_set_backlight(lcd, true);
-
-    MenuItem items[64];
-    int total = build_menu(cfg, items, 64);
+    MenuItem items[96]; int total = build_menu(cfg, items, 96);
 
     if (!lcd->in_setup) {
-        if (pressed & BTN_DOWN)  lcd->status_page = (lcd->status_page + 1) % 5;
-        if (pressed & BTN_UP)    lcd->status_page = (lcd->status_page + 4) % 5;
+        if (pressed & BTN_DOWN) lcd->status_page = (lcd->status_page + 1) % 5;
+        if (pressed & BTN_UP)   lcd->status_page = (lcd->status_page + 4) % 5;
         if (pressed & BTN_ENTER) { lcd->in_setup = true; lcd->edit_stage = 0; }
-        if (pressed & BTN_ESC)   lcd->status_page = 0;
+        if (pressed & BTN_ESC)  lcd->status_page = 0;
         return true;
     }
 
     MenuItem *it = &items[lcd->menu_idx];
     int dir = (pressed & BTN_UP) ? 1 : ((pressed & BTN_DOWN) ? -1 : 0);
-
     if (lcd->edit_stage == 0) {
         if (dir != 0) lcd->menu_idx = (lcd->menu_idx + dir + total) % total;
         if (pressed & BTN_ENTER) lcd->edit_stage = 1;
-        if (pressed & BTN_ESC) {
-            if (lcd->config_dirty) { config_save(cfg); lcd->config_dirty = false; }
-            lcd->in_setup = false;
-        }
+        if (pressed & BTN_ESC) { if (lcd->config_dirty) { config_save(cfg); lcd->config_dirty = false; } lcd->in_setup = false; }
     } else {
         if (dir != 0) {
-            lcd->config_dirty = true;
+            if (it->type != ITEM_MAN) lcd->config_dirty = true;
             if (it->type == ITEM_FLOAT) {
                 float *v = (float*)it->ptr; *v += dir * it->step;
                 if (*v < it->min_v) *v = it->min_v;
-		if (*v > it->max_v) *v = it->max_v;
+                if (*v > it->max_v) *v = it->max_v;
             } else if (it->type == ITEM_BOOL) *(bool*)it->ptr = !(*(bool*)it->ptr);
+            else if (it->type == ITEM_MAN) *(uint8_t*)it->ptr = (*(uint8_t*)it->ptr + dir + 3) % 3;
             else if (it->type == ITEM_U16) {
                 int v = (int)(*(uint16_t*)it->ptr) + dir * (int)it->step;
                 if (v < (int)it->min_v) v = (int)it->min_v;
-		if (v > (int)it->max_v) v = (int)it->max_v;
+                if (v > (int)it->max_v) v = (int)it->max_v;
                 *(uint16_t*)it->ptr = (uint16_t)v;
             } else {
                 TimeSlot *ts = (TimeSlot*)it->ptr;
                 if (lcd->edit_stage == 1) {
                     int m = (ts->hour >= 24 ? 96 : ts->hour * 4 + ts->minute / 15) + dir;
                     if (m < 0) m = 96;
-		    if (m > 96) m = 0;
+                    if (m > 96) m = 0;
                     ts->hour = m / 4; ts->minute = (m % 4) * 15;
                 } else if (it->type == ITEM_SLOT_HG) {
                     if (ts->value <= -99.0f && dir > 0) ts->value = it->min_v;
@@ -122,13 +126,12 @@ bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
                 } else {
                     ts->value += dir * it->step;
                     if (ts->value < it->min_v) ts->value = it->min_v;
-		    if (ts->value > it->max_v) ts->value = it->max_v;
+                    if (ts->value > it->max_v) ts->value = it->max_v;
                 }
             }
         }
         if (pressed & BTN_ENTER) {
-            if ((it->type == ITEM_SLOT_FWE || it->type == ITEM_SLOT_HG) && lcd->edit_stage == 1 && ((TimeSlot*)it->ptr)->hour < 24)
-                lcd->edit_stage = 2;
+            if ((it->type == ITEM_SLOT_FWE || it->type == ITEM_SLOT_HG) && lcd->edit_stage == 1 && ((TimeSlot*)it->ptr)->hour < 24) lcd->edit_stage = 2;
             else lcd->edit_stage = 0;
         }
         if (pressed & BTN_ESC) lcd->edit_stage = 0;

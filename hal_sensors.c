@@ -4,6 +4,7 @@
 #include "solar.h"
 #include "heating.h"
 #include "heat_sources.h"
+#include "config.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -14,6 +15,7 @@
 #include <sys/ioctl.h>
 #include <linux/pps.h>
 
+extern SystemConfig g_cfg;
 extern volatile int g_running;
 extern volatile float g_flow_l_min;
 extern volatile uint64_t g_last_pps_ns;
@@ -70,7 +72,8 @@ static void read_sensor_idx(int idx, float alpha) {
     ssize_t len = pread(s_tz_fds[idx], buf, sizeof(buf) - 1, 0);
     if (len > 0) {
         buf[len] = '\0';
-        float val = atof(buf) / 1000.0f;
+
+	float val = (atof(buf) / 1000.0f) + g_cfg.sensor_corr[idx]; // Korrekturwert (z.B. TF01 = -1.5K)
         if (val > -50.0f && val < 200.0f) {
             s_temps[idx] = (1.0f - alpha) * s_temps[idx] + alpha * val;
         }

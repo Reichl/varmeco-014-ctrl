@@ -1,82 +1,61 @@
 #include "heating.h"
-#include <stdio.h>
+#include "config.h"
 #include <string.h>
 #include <math.h>
 
-static inline float clampf(float val, float min_v, float max_v) {
-    if (val < min_v) return min_v;
-    if (val > max_v) return max_v;
-    return val;
-}
+static inline float clampf(float v, float mn, float mx) { return v < mn ? mn : (v > mx ? mx : v); }
 
-void heating_init(HeatingCircuit *hc, int id, float slope, float parallel,
-                  float min_t, float max_t, float summer_off) {
+void heating_init(HeatingCircuit *hc, int id) {
     memset(hc, 0, sizeof(HeatingCircuit));
     hc->id = id;
-    hc->enabled = true;
-    hc->slope = slope;
-    hc->parallel_shift = parallel;
-    hc->min_vl_temp = min_t;
-    hc->max_vl_temp = max_t;
-    hc->summer_cutoff_c = summer_off;
-
-    hw_set_hg_pump_pwm(id, 0.0f);
-    hw_set_hg_mixer(id, 0);
+    hw_set_hg_pump_pwm(id, 0.0f); hw_set_hg_mixer(id, 0);
 }
 
 void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_rl,
                        float shift_k, bool heat_excess) {
-    // 1. Sensor-Plausibilität
-    if (t_aussen < -45.0f || t_aussen > 60.0f || t_vl < -25.0f || t_vl > 100.0f) {
+    if (t_aussen < HG_AUSSEN_MIN_C || t_aussen > HG_AUSSEN_MAX_C ||
+        t_vl < HG_VL_SENS_MIN_C || t_vl > HG_VL_SENS_MAX_C) {
         hc->active = false; hc->pump_pwm = 0.0f; hc->mixer_dir = 0;
         hw_set_hg_pump_pwm(hc->id, 0.0f); hw_set_hg_mixer(hc->id, 0);
         return;
     }
 
-    bool timer_off = (shift_k <= -99.0f); // Wochenprogramm steht auf "HK AUS"
+    bool timer_off = (shift_k <= (HG_SLOT_OFF + 1.0f));
+    if (!hc->enabled) hc->active = false;
+    else if (heat_excess) hc->active = true;
+    else if (timer_off) hc->active = false;
+    else if (hc->active && t_aussen >= hc->summer_cutoff_c) hc->active = false;
+    else if (!hc->active && t_aussen <= (hc->summer_cutoff_c - HG_SUMMER_HYST_K)) hc->active = true;
 
-    // 2. Heizbetrieb-Freigabe (ohne Frostschutz)
-    if (!hc->enabled || timer_off) {
-        hc->active = false;
-    } else if (heat_excess) {
-        hc->active = true;
-    } else if (hc->active && t_aussen >= hc->summer_cutoff_c) {
-        hc->active = false;
-    } else if (!hc->active && t_aussen <= (hc->summer_cutoff_c - 1.0f)) {
-        hc->active = true;
-    }
-
-    // 3. Wenn AUS -> Pumpe sofort aus, Mischer 120s zufahren, dann stromlos
     if (!hc->active) {
-        hc->target_vl = 0.0f;
-        hc->pump_pwm = 0.0f;
+        hc->target_vl = 0.0f; hc->pump_pwm = 0.0f;
         hw_set_hg_pump_pwm(hc->id, 0.0f);
-        if (hc->close_timer_s > 0) { hc->close_timer_s--; hc->mixer_dir = -1; }
-        else { hc->mixer_dir = 0; }
+        hc->mixer_dir = (hc->close_timer_s > 0) ? (--hc->close_timer_s, -1) : 0;
         hw_set_hg_mixer(hc->id, hc->mixer_dir);
         return;
     }
 
-    hc->close_timer_s = 120;
+    hc->close_timer_s = HG_MIXER_CLOSE_TIME_S;
+    if (heat_excess) {
+        hc->target_vl = hc->max_vl_temp;
+    } else {
+        float raw_vl = (HG_HEATING_CURVE_BASE_C - t_aussen) * hc->slope + HG_HEATING_CURVE_BASE_C + hc->parallel_shift + shift_k;
+        hc->target_vl = clampf(raw_vl, hc->min_vl_temp, hc->max_vl_temp);
+    }
 
-    // 4. Varmeco-Heizkurve + Wochenprogramm-Korrektur berechnen
-    float raw_vl = (20.0f - t_aussen) * hc->slope + 20.0f + hc->parallel_shift + shift_k;
-    if (heat_excess) raw_vl += 5.0f;
-    hc->target_vl = clampf(raw_vl, hc->min_vl_temp, hc->max_vl_temp);
-
-    // 5. Leistungsregelung Heizungspumpe (35% .. 100%)
-    float spread = (t_rl > -25.0f && t_rl < 100.0f) ? fmaxf(t_vl - t_rl, 0.0f) : 5.0f;
-    hc->pump_pwm = clampf(0.35f + spread * 0.05f, 0.35f, 1.0f);
+    float spread = (t_rl > HG_VL_SENS_MIN_C && t_rl < HG_VL_SENS_MAX_C) ? (hc->target_vl - t_rl) : HG_SPREAD_DEFAULT_K;
+    float ratio = clampf((spread - HG_SPREAD_PMIN_K) / (HG_SPREAD_PMAX_K - HG_SPREAD_PMIN_K), 0.0f, 1.0f);
+    hc->pump_pwm = hc->pmin + ratio * (hc->pmax - hc->pmin);
     hw_set_hg_pump_pwm(hc->id, hc->pump_pwm);
 
-    // 6. 3-Punkt-Mischerregelung
     float err = hc->target_vl - t_vl;
     if (fabsf(err) <= HG_MIXER_DEADBAND_K) {
         hc->mixer_dir = 0; hc->pulse_timer_s = 0;
     } else {
-        int pulse_len = (int)clampf(fabsf(err), 1.0f, 6.0f);
-        hc->mixer_dir = (hc->pulse_timer_s < pulse_len) ? ((err > 0.0f) ? 1 : -1) : 0;
-        hc->pulse_timer_s = (hc->pulse_timer_s + 1) % 6;
+        float pct = fabsf(err) * 2.0f * hc->mixer_gain;
+        int pulse_s = (int)clampf(pct / (float)HG_MIXER_CYCLE_S, HG_MIXER_MIN_PULSE_S, (float)HG_MIXER_CYCLE_S);
+        hc->mixer_dir = (hc->pulse_timer_s < pulse_s) ? ((err > 0.0f) ? 1 : -1) : 0;
+        hc->pulse_timer_s = (hc->pulse_timer_s + 1) % HG_MIXER_CYCLE_S;
     }
     hw_set_hg_mixer(hc->id, hc->mixer_dir);
 }

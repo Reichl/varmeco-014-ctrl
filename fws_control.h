@@ -8,6 +8,25 @@
 #include "heating.h"
 #include "heat_sources.h"
 
+// Konstanten fuer FWS-Vorsteuerung, NN-Normalisierung & Zirkulation
+#define FWS_MIN_FLOW_L_MIN      0.5f    // Schwellwert Zapferkennung (L/min)
+#define FWS_ZIRK_PWM_MIN        0.15f   // Mindestleistung Ladepumpe bei Zirkulation
+#define FWS_ZIRK_PWM_MAX        0.45f   // Maximalleistung Ladepumpe bei Zirkulation
+#define FWS_ZIRK_P_GAIN         0.03f   // P-Anteil Nachheizen Zirkulation
+#define FWS_COLD_WATER_EST_C    12.0f   // Geschaetzte Kaltwassertemperatur fuer Vorsteuerung
+#define FWS_PUFFER_MIN_BASE_C   15.0f   // Untere Referenztemperatur Puffer
+#define FWS_PUFFER_MIN_DELTA_K  5.0f    // Mindest-Temperaturhub gegen Division durch 0
+#define FWS_FF_SCALE_FACTOR     25.0f   // Hydraulischer Skalierungsfaktor Vorsteuerung
+#define FWS_NN_LEARN_MIN_DIFF_K 3.0f    // Min. Puffer-Uebertemperatur fuer NN-Training
+#define FWS_NN_MAX_RISE_K       5.0f    // Schneller Ruecklaufanstieg fuer Zirk-Stopp
+
+#define NN_INIT_WEIGHT_RANGE    0.2f
+#define NN_NORM_TEMP_DIV        100.0f
+#define NN_NORM_ERR_DIV         50.0f
+#define NN_NORM_FLOW_DIV        30.0f
+#define NN_NORM_DT_DIV          10.0f
+#define NN_OUT_NEUTRAL          0.5f
+
 #define CONSUMER_NAME          "varmeco_ctrl"
 #define LINE_PUMP_FW           "PUMP_FW"
 #define LINE_PUMP_ZR           "PUMP_ZR"
@@ -97,7 +116,7 @@ bool  nn_load_weights(NeuralNet *nn, uint32_t *train_steps);
 
 void zirk_init(ZirkController *zc);
 void zirk_set_pump(ZirkController *zc, bool on);
-bool zirk_update_10ms(ZirkController *zc, float flow_l_min, float t_fwe_ein, float t_fwe_zirk, float t_soll);
+bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg, float flow_l_min, float t_fwe_ein, float t_fwe_zirk, float t_soll);
 
 void lcd_init(LcdDisplay *lcd);
 void lcd_cleanup(LcdDisplay *lcd);

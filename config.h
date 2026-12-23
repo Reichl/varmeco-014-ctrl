@@ -6,59 +6,147 @@
 
 #define CONFIG_FILE      "/var/lib/varmeco_ctrl/system_config.bin"
 #define CONFIG_TMP_FILE  "/var/lib/varmeco_ctrl/system_config.tmp"
-#define CONFIG_MAGIC     0x564D4332 // "VMC2"
+#define CONFIG_MAGIC     0x564D4333 // "VMC3" (neue Version mit Sandler-Service-Daten)
 
-#define SCHEDULE_SLOTS   5          // 5 wählbare Tageszeiten pro Tag
-#define HG_SLOT_OFF      -100.0f    // Sonderwert im Wochenprogramm: Heizkreis AUS
+#define SCHEDULE_SLOTS   5
+#define HG_SLOT_OFF      -100.0f
+
+// Handbetrieb-Modi für Ausgänge (wie im Sandler-Menü S. 5)
+typedef enum {
+    MAN_AUTO = 0,
+    MAN_OFF  = 1,
+    MAN_ON   = 2
+} ManualMode;
+
+// Index für Handbetrieb-Ausgänge
+typedef enum {
+    OUT_PUMP_FW = 0,
+    OUT_PUMP_ZR,
+    OUT_SOL_KOL_P,
+    OUT_SOL_HK_P,
+    OUT_SOL_FG_V,
+    OUT_HG1_P,
+    OUT_HG1_MI_UP,
+    OUT_HG1_MI_DN,
+    OUT_HG2_P,
+    OUT_HG2_MI_UP,
+    OUT_HG2_MI_DN,
+    OUT_WQ1_P,
+    OUT_WQ1_FG_V,
+    OUT_WQ2_AF,
+    OUT_COUNT
+} OutputChannel;
 
 typedef struct {
-    uint8_t hour;        // 0..23 (24 = deaktiviert)
-    uint8_t minute;      // 0, 15, 30, 45
-    float   value;       // FWE: Solltemp (°C) | HG: Korrektur (K) oder HG_SLOT_OFF
+    uint8_t hour;
+    uint8_t minute;
+    float   value;
 } TimeSlot;
 
 typedef struct {
-    // 1. Frischwasser & Zirkulation
+    // 1. Fühler-Korrekturwerte in K (Sandler S. 4: z.B. TF01 = -1.5 K)
+    float sensor_corr[18]; // Entspricht SensorId 0..17 aus hal_odroid.h
+
+    // 2. Frischwasser & Zirkulation (Sandler S. 7-8)
     float    fwe_t_soll_default;
     float    fwe_max_temp;
-    float    zirk_stop_hyst_k;
+    float    zirk_stop_hyst_k;    // Scan: 10.0 K unter TWW-Soll
     uint16_t zirk_run_time_s;
     uint16_t zirk_cooldown_s;
 
-    // 2. Heizkreis 1 (HG1)
+    // 3. Heizgruppe 1 (Sandler S. 9 & S. 27)
     bool  hg1_enabled;
-    float hg1_slope;
-    float hg1_parallel;
-    float hg1_min_vl;
-    float hg1_max_vl;
-    float hg1_summer_off;
+    float hg1_slope;             // Scan: 0.3
+    float hg1_parallel;          // Scan: 4.0 K
+    float hg1_min_vl;            // Scan: 20.0 °C
+    float hg1_max_vl;            // Scan: 40.0 °C
+    float hg1_summer_off;        // Scan: 18.0 °C
+    float hg1_pmin;              // Scan: 40% (0.40) bei Diff 3.0 K
+    float hg1_pmax;              // Scan: 100% (1.00) bei Diff 10.0 K
+    float hg1_mixer_gain;        // Scan: 1% pro 0.5 K
 
-    // 3. Heizkreis 2 (HG2)
+    // 4. Heizgruppe 2 (Sandler S. 10 & S. 27 - Wilo High Eff.)
     bool  hg2_enabled;
-    float hg2_slope;
-    float hg2_parallel;
-    float hg2_min_vl;
-    float hg2_max_vl;
-    float hg2_summer_off;
+    float hg2_slope;             // Scan: 0.5
+    float hg2_parallel;          // Scan: 5.0 K
+    float hg2_min_vl;            // Scan: 30.0 °C
+    float hg2_max_vl;            // Scan: 50.0 °C
+    float hg2_summer_off;        // Scan: 15.0 °C
+    float hg2_pmin;              // Scan: 100% (1.00) Wilo High Eff.
+    float hg2_pmax;              // Scan: 100% (1.00)
+    float hg2_mixer_gain;        // Scan: 1% pro 0.5 K
 
-    // 4. Solar
-    float sol_dt_on;
-    float sol_dt_off;
-    float sol_max_sp_ko;
-    float sol_koll_max;
+    // 5. Solar (Sandler S. 12-13)
+    float sol_dt_on;             // Scan: 10.0 K
+    float sol_dt_off;            // Scan: 6.0 K
+    float sol_pmin;              // Scan: 20% (0.20) bei Diff 6.0 K
+    float sol_pmax;              // Scan: 100% (1.00) bei Diff 12.0 K
+    float sol_max_sp_ko;         // 85.0 °C
+    float sol_excess_on;         // Scan: 90.0 °C
+    float sol_excess_off;        // Scan: 87.0 °C
 
-    // 5. Wärmequellen (WQ1 Holzvergaser, WQ2 Wärmepumpe)
-    float wq1_start_vl;
-    float wq1_target_vl;
-    float wq1_overheat;
-    bool  wq2_enabled;
-    bool  wq2_has_rla;
+    // 6. Wärmequellen (Sandler S. 16-21: WQ1 = Holzvergaser, WQ2 = WP)
+    float    wq1_btemp_min;      // Scan: 60.0 °C
+    float    wq1_hyst;           // Scan: 5.0 K (Start Einspeisung ab 65°C)
+    float    wq1_pmin;           // Scan: 50% (0.50) bei Diff 18.0 K (78°C)
+    float    wq1_pmax;           // Scan: 100% (1.00) bei Diff 23.0 K (83°C)
+    float    wq1_excess_on;      // Scan: 83.0 °C
+    float    wq1_excess_off;     // Scan: 80.0 °C
+    uint16_t wq1_lock_min;       // Scan: 60 min Sperrzeit nach Einspeisende
+    bool     wq2_enabled;        // false (aktuell leer)
+    bool     wq2_has_rla;
 
-    // 6. Wochenprogramm (0 = Werktags Mo-Fr, 1 = Wochenende Sa-So)
+    // 7. Wochenprogramme (Mo-Fr, Sa-So)
     TimeSlot sched_fwe[2][SCHEDULE_SLOTS];
     TimeSlot sched_hg1[2][SCHEDULE_SLOTS];
     TimeSlot sched_hg2[2][SCHEDULE_SLOTS];
+
+    // 8. Laufzeit-Handbetrieb (wird nicht dauerhaft gespeichert, startet immer in MAN_AUTO)
+    uint8_t manual_mode[OUT_COUNT];
 } SystemConfig;
+
+// --- WERKSEINSTELLUNGEN (DEFAULTS) ---
+#define DEF_TF01_CORR_K          -1.5f
+#define DEF_FWE_SOLL_C           45.0f
+#define DEF_FWE_MAX_C            65.0f
+#define DEF_ZIRK_DIFF_OFF_K      10.0f
+#define DEF_ZIRK_RUN_S           120
+#define DEF_ZIRK_COOLDOWN_S      1800
+
+#define DEF_HG1_SLOPE            0.3f
+#define DEF_HG1_PARALLEL_K       4.0f
+#define DEF_HG1_MIN_VL_C         20.0f
+#define DEF_HG1_MAX_VL_C         40.0f
+#define DEF_HG1_SUMMER_OFF_C     18.0f
+#define DEF_HG1_PMIN             0.40f
+#define DEF_HG1_PMAX             1.00f
+#define DEF_HG1_MIXER_GAIN       1.0f
+
+#define DEF_HG2_SLOPE            0.5f
+#define DEF_HG2_PARALLEL_K       5.0f
+#define DEF_HG2_MIN_VL_C         30.0f
+#define DEF_HG2_MAX_VL_C         50.0f
+#define DEF_HG2_SUMMER_OFF_C     15.0f
+#define DEF_HG2_PMIN             1.00f
+#define DEF_HG2_PMAX             1.00f
+#define DEF_HG2_MIXER_GAIN       1.0f
+
+#define DEF_SOL_DT_ON_K          10.0f
+#define DEF_SOL_DT_OFF_K         6.0f
+#define DEF_SOL_PMIN             0.20f
+#define DEF_SOL_PMAX             1.00f
+#define DEF_SOL_MAX_SP_KO_C      85.0f
+#define DEF_SOL_EXCESS_ON_C      90.0f
+#define DEF_SOL_EXCESS_OFF_C     87.0f
+
+#define DEF_WQ1_BTEMP_MIN_C      60.0f
+#define DEF_WQ1_HYST_K           5.0f
+#define DEF_WQ1_PMIN             0.50f
+#define DEF_WQ1_PMAX             1.00f
+#define DEF_WQ1_EXCESS_ON_C      83.0f
+#define DEF_WQ1_EXCESS_OFF_C     80.0f
+#define DEF_WQ1_LOCK_MIN         60
+
 
 void  config_set_defaults(SystemConfig *cfg);
 bool  config_load(SystemConfig *cfg);
