@@ -1,0 +1,29 @@
+[Unit]
+Description=Varmeco/Sandler SYSTEM 014-2 Heizungssteuerung
+After=local-fs.target systemd-modules-load.service
+Wants=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/varmeco_ctrl
+WorkingDirectory=/var/lib/varmeco_ctrl
+StateDirectory=varmeco_ctrl
+
+# Echtzeit-Priorität für sauberes PWM- und I2C-Timing
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=50
+
+# Automatischer Neustart bei Fehler
+Restart=always
+RestartSec=2
+
+# Genug Zeit für sauberes Abschalten & Flash-Speichern beim Shutdown
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+# Logging ins systemd-Journal
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

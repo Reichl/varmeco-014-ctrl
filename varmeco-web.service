@@ -1,0 +1,13 @@
+[Unit]
+Description=Varmeco 014-2 Web-Dashboard
+After=network.target varmeco.service
+Wants=varmeco.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/web_dashboard.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
