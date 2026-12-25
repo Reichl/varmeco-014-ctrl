@@ -7,6 +7,7 @@
 #include <time.h>
 #include <sys/stat.h>
 
+/* Berechnet eine Standard-CRC32-Prüfsumme zur Absicherung der gespeicherten NN-Gewichte */
 static uint32_t calc_crc32(const void *data, size_t len) {
     const uint8_t *bytes = (const uint8_t *)data;
     uint32_t crc = 0xFFFFFFFF;
@@ -17,9 +18,11 @@ static uint32_t calc_crc32(const void *data, size_t len) {
     return ~crc;
 }
 
+/* Sigmoid-Aktivierungsfunktion (0..1) und ihre Ableitung für das Backpropagation-Training */
 static inline float sigmoid(float x) { return 1.0f / (1.0f + expf(-x)); }
 static inline float sigmoid_deriv(float y) { return y * (1.0f - y); }
 
+/* Initialisiert Gewichte mit kleinen Zufallswerten (-0.1 bis +0.1) und Biases mit 0.0 */
 void nn_init(NeuralNet *nn) {
     srand(time(NULL));
     for (int i = 0; i < INPUT_NODES; i++) {
@@ -34,6 +37,7 @@ void nn_init(NeuralNet *nn) {
     nn->b_o = 0.0f;
 }
 
+/* Vorwärtsdurchlauf (Inferenz): berechnet aus den 6 normierten Eingängen den Korrekturwert (0.0..1.0) */
 float nn_forward(NeuralNet *nn, float inputs[INPUT_NODES]) {
     for (int j = 0; j < HIDDEN_NODES; j++) {
         float sum = nn->b_h[j];
@@ -46,6 +50,7 @@ float nn_forward(NeuralNet *nn, float inputs[INPUT_NODES]) {
     return nn->final_out;
 }
 
+/* Backpropagation mit Totzeitkompensation: passt Gewichte anhand des aktuellen Fehlers an vergangene Eingänge an */
 void nn_train_delayed(NeuralNet *nn, HistoryStep *past, float current_error) {
     float output_delta = current_error * sigmoid_deriv(past->final_out);
     float hidden_deltas[HIDDEN_NODES];
@@ -68,6 +73,7 @@ void nn_train_delayed(NeuralNet *nn, HistoryStep *past, float current_error) {
     }
 }
 
+/* Speichert die trainierten NN-Gewichte atomar (.tmp -> fsync -> rename) auf Flash */
 bool nn_save_weights(const NeuralNet *nn, uint32_t train_steps) {
     mkdir(WEIGHTS_DIR, 0755);
     FILE *fp = fopen(WEIGHTS_TMP_FILE, "wb");
@@ -82,6 +88,7 @@ bool nn_save_weights(const NeuralNet *nn, uint32_t train_steps) {
     return (rename(WEIGHTS_TMP_FILE, WEIGHTS_FILE) == 0);
 }
 
+/* Lädt gespeicherte NN-Gewichte nach Prüfung von Magic-Number, Knotenanzahl und CRC32 */
 bool nn_load_weights(NeuralNet *nn, uint32_t *train_steps) {
     FILE *fp = fopen(WEIGHTS_FILE, "rb");
     if (!fp) return false;
@@ -101,12 +108,14 @@ bool nn_load_weights(NeuralNet *nn, uint32_t *train_steps) {
     return true;
 }
 
+/* Initialisiert die Zirkulationssteuerung im Ruhezustand (Pumpe AUS) */
 void zirk_init(ZirkController *zc) {
     memset(zc, 0, sizeof(ZirkController));
     zc->state = ZIRK_IDLE;
     hw_set_pump_zr(false);
 }
 
+/* Schaltet die Zirkulationspumpe nur bei echter Zustandsänderung (vermeidet unnötige I2C-Zugriffe) */
 void zirk_set_pump(ZirkController *zc, bool on) {
     if (zc->pump_on != on) {
         hw_set_pump_zr(on);
@@ -114,6 +123,7 @@ void zirk_set_pump(ZirkController *zc, bool on) {
     }
 }
 
+/* 10ms-Zustandsmaschine zur Komfort-Zirkulation über kurzes Anzapfen (0,5 s bis 4,0 s) */
 bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
                       float flow_l_min, float t_fwe_ein, float t_fwe_zirk, float t_soll) {
     static int sub_tick = 0;
@@ -123,11 +133,13 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
     bool is_flowing = (flow_l_min > FWS_MIN_FLOW_L_MIN);
 
     switch (zc->state) {
+        /* Ruhezustand: wartet auf Beginn einer Wasserentnahme */
         case ZIRK_IDLE:
             zirk_set_pump(zc, false);
             if (is_flowing) { zc->tap_timer_ms = 10; zc->state = ZIRK_TAP_DETECT; }
             break;
 
+        /* Zapferkennung: kurzes Antippen startet Zirkulation, langes Zapfen aktiviert direkt die Sperrzeit */
         case ZIRK_TAP_DETECT:
             if (is_flowing) {
                 zc->tap_timer_ms += 10;
@@ -148,6 +160,7 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
             }
             break;
 
+        /* Zirkulation aktiv: läuft bis Zieltemperatur erreicht, erneutes Zapfen erkannt oder Laufzeit abgelaufen */
         case ZIRK_RUNNING:
             zirk_set_pump(zc, true);
             if (is_flowing ||
@@ -164,6 +177,7 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
             }
             break;
 
+        /* Sperrzeit nach Zirkulationslauf oder regulärem Zapfvorgang verhindert unnötiges Takten */
         case ZIRK_COOLDOWN:
             zirk_set_pump(zc, false);
             if (tick_1s) {

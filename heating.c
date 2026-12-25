@@ -5,14 +5,17 @@
 
 static inline float clampf(float v, float mn, float mx) { return v < mn ? mn : (v > mx ? mx : v); }
 
+/* Initialisiert einen Heizkreis (id = 1 oder 2) und setzt Pumpe sowie Mischer in den Ruhezustand */
 void heating_init(HeatingCircuit *hc, int id) {
     memset(hc, 0, sizeof(HeatingCircuit));
     hc->id = id;
     hw_set_hg_pump_pwm(id, 0.0f); hw_set_hg_mixer(id, 0);
 }
 
+/* Regelt im 1-Sekunden-Takt Sommerabschaltung, Heizkurve, Pumpendrehzahl und 3-Punkt-Mischer */
 void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_rl,
                        float shift_k, bool heat_excess) {
+    /* 1. Fühler-Plausibilitätsprüfung: bei Fühlerbruch/-kurzschluss Heizkreis sicher abschalten */
     if (t_aussen < HG_AUSSEN_MIN_C || t_aussen > HG_AUSSEN_MAX_C ||
         t_vl < HG_VL_SENS_MIN_C || t_vl > HG_VL_SENS_MAX_C) {
         hc->active = false; hc->pump_pwm = 0.0f; hc->mixer_dir = 0;
@@ -20,6 +23,7 @@ void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_r
         return;
     }
 
+    /* 2. Betriebsmodus-Entscheidung (Freigabe, Übertemperatur-Zwangsabnahme, Zeitprogramm, Sommer-Aus mit 1K Hysterese) */
     bool timer_off = (shift_k <= (HG_SLOT_OFF + 1.0f));
     if (!hc->enabled) hc->active = false;
     else if (heat_excess) hc->active = true;
@@ -27,6 +31,7 @@ void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_r
     else if (hc->active && t_aussen >= hc->summer_cutoff_c) hc->active = false;
     else if (!hc->active && t_aussen <= (hc->summer_cutoff_c - HG_SUMMER_HYST_K)) hc->active = true;
 
+    /* 3. Heizkreis inaktiv: Pumpe aus und Mischer für die definierte Laufzeit (120 s) komplett zufahren */
     if (!hc->active) {
         hc->target_vl = 0.0f; hc->pump_pwm = 0.0f;
         hw_set_hg_pump_pwm(hc->id, 0.0f);
@@ -35,6 +40,7 @@ void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_r
         return;
     }
 
+    /* 4. Vorlauf-Solltemperatur nach Varmeco-Heizkurve berechnen (bei Wärmeüberschuss auf Max-VL anheben) */
     hc->close_timer_s = HG_MIXER_CLOSE_TIME_S;
     if (heat_excess) {
         hc->target_vl = hc->max_vl_temp;
@@ -43,11 +49,13 @@ void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_r
         hc->target_vl = clampf(raw_vl, hc->min_vl_temp, hc->max_vl_temp);
     }
 
+    /* 5. Spreizungsabhängige Pumpendrehzahlregelung (zwischen Pmin bei 3 K und Pmax bei 10 K Spreizung) */
     float spread = (t_rl > HG_VL_SENS_MIN_C && t_rl < HG_VL_SENS_MAX_C) ? (hc->target_vl - t_rl) : HG_SPREAD_DEFAULT_K;
     float ratio = clampf((spread - HG_SPREAD_PMIN_K) / (HG_SPREAD_PMAX_K - HG_SPREAD_PMIN_K), 0.0f, 1.0f);
     hc->pump_pwm = hc->pmin + ratio * (hc->pmax - hc->pmin);
     hw_set_hg_pump_pwm(hc->id, hc->pump_pwm);
 
+    /* 6. Proportionaler 3-Punkt-Mischerregler mit Totzone (+/- 0,8 K) und 10s-Puls-Pause-Modulation */
     float err = hc->target_vl - t_vl;
     if (fabsf(err) <= HG_MIXER_DEADBAND_K) {
         hc->mixer_dir = 0; hc->pulse_timer_s = 0;

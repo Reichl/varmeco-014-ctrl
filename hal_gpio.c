@@ -17,6 +17,7 @@
 extern volatile int g_running;
 extern SystemConfig g_cfg;
 
+/* libgpiod v2 Handles und Pin-Offsets für die beiden I2C-Port-Expander (TCA6424) */
 static struct gpiod_line_request *s_req_exp1 = NULL;
 static struct gpiod_line_request *s_req_exp3 = NULL;
 static unsigned int s_off_ssr[SSR_COUNT];
@@ -24,25 +25,30 @@ static unsigned int s_off_zr = 0, s_off_vent = 0;
 static unsigned int s_off_sol_fg = 0, s_off_wq1_af = 0, s_off_wq2_af = 0;
 static unsigned int s_off_hg1_up = 0, s_off_hg1_dn = 0, s_off_hg2_up = 0, s_off_hg2_dn = 0;
 
+/* Aktuelle Soll-Tastverhältnisse (0.0 - 1.0) und I2C-Mutex für thread-sichere Buszugriffe */
 static volatile float s_ssr_duty[SSR_COUNT] = {0};
 static pthread_mutex_t s_i2c_mutex = PTHREAD_MUTEX_INITIALIZER;
 static int s_input_fd = -1;
 
+/* Verknüpfung der PWM-Kanäle mit den Handbetrieb-Kanälen aus der Systemkonfiguration */
 static const OutputChannel s_ssr_map[SSR_COUNT] = {
     OUT_PUMP_FW, OUT_SOL_KOL_P, OUT_SOL_HK_P, OUT_HG1_P, OUT_HG2_P,
     OUT_WQ1_P, OUT_WQ1_FG_V, OUT_COUNT, OUT_COUNT, OUT_COUNT
 };
 
+/* Überschreibt den Automatik-PWM-Wert, falls der Kanal im Servicemenü auf Hand EIN/AUS steht */
 static inline float apply_man_duty(OutputChannel ch, float auto_d) {
     if (ch >= OUT_COUNT || g_cfg.manual_mode[ch] == MAN_AUTO) return auto_d;
     return (g_cfg.manual_mode[ch] == MAN_ON) ? 1.0f : 0.0f;
 }
 
+/* Überschreibt den Automatik-Schaltzustand, falls der Kanal im Servicemenü auf Hand EIN/AUS steht */
 static inline bool apply_man_bool(OutputChannel ch, bool auto_on) {
     if (ch >= OUT_COUNT || g_cfg.manual_mode[ch] == MAN_AUTO) return auto_on;
     return (g_cfg.manual_mode[ch] == MAN_ON);
 }
 
+/* Setzt einen einzelnen Ausgangs-Pin auf Expander 1 (geschützt durch I2C-Mutex) */
 static void set_exp1(unsigned int off, bool on) {
     if (!s_req_exp1) return;
     pthread_mutex_lock(&s_i2c_mutex);
@@ -50,6 +56,7 @@ static void set_exp1(unsigned int off, bool on) {
     pthread_mutex_unlock(&s_i2c_mutex);
 }
 
+/* Setzt einen einzelnen Ausgangs-Pin auf Expander 3 (geschützt durch I2C-Mutex) */
 static void set_exp3(unsigned int off, bool on) {
     if (!s_req_exp3) return;
     pthread_mutex_lock(&s_i2c_mutex);
@@ -57,6 +64,7 @@ static void set_exp3(unsigned int off, bool on) {
     pthread_mutex_unlock(&s_i2c_mutex);
 }
 
+/* Hardware-Schnittstellen für Pumpen, Ventile, Heizkreismischer und Wärmequellen */
 void hal_set_ssr_duty(SsrChannel ch, float duty) { if (ch < SSR_COUNT) s_ssr_duty[ch] = duty; }
 void hw_set_pump_zr(bool on) { set_exp1(s_off_zr, apply_man_bool(OUT_PUMP_ZR, on)); }
 void hw_set_sol_kol_pwm(float d) { hal_set_ssr_duty(SSR_SOL_KOL_P, d); }
@@ -64,6 +72,7 @@ void hw_set_sol_hk_pwm(float d)  { hal_set_ssr_duty(SSR_SOL_HK_P, d); }
 void hw_set_sol_fg_valve(bool on){ set_exp3(s_off_sol_fg, apply_man_bool(OUT_SOL_FG_V, on)); }
 void hw_set_hg_pump_pwm(int id, float d) { hal_set_ssr_duty(id == 1 ? SSR_HG1_P : SSR_HG2_P, d); }
 
+/* Steuert den 3-Punkt-Mischer (dir: >0 AUF, <0 ZU, 0 STOP) mit gegenseitiger Hardware-Verriegelung */
 void hw_set_hg_mixer(int id, int dir) {
     OutputChannel ch_up = (id == 1) ? OUT_HG1_MI_UP : OUT_HG2_MI_UP;
     OutputChannel ch_dn = (id == 1) ? OUT_HG1_MI_DN : OUT_HG2_MI_DN;
@@ -82,6 +91,7 @@ void hw_set_wq2_outputs(float rla, float p, bool fg, bool af) {
     set_exp3(s_off_wq2_af, apply_man_bool(OUT_WQ2_AF, af));
 }
 
+/* Konfiguriert eine Gruppe von GPIO-Pins als Active-Low-Ausgänge (passend für Optokoppler/SSR-Stufen) */
 static struct gpiod_line_request* req_lines(struct gpiod_chip *chip, unsigned int *offs, int cnt) {
     struct gpiod_line_settings *st = gpiod_line_settings_new();
     gpiod_line_settings_set_direction(st, GPIOD_LINE_DIRECTION_OUTPUT);
@@ -96,6 +106,7 @@ static struct gpiod_line_request* req_lines(struct gpiod_chip *chip, unsigned in
     return req;
 }
 
+/* Scannt /dev/gpiochip* nach den Device-Tree-Pin-Namen und öffnet das Linux gpio-keys Input-Device */
 bool hal_init_gpio(void) {
     DIR *dir = opendir("/dev");
     if (!dir) return false;
@@ -142,6 +153,7 @@ bool hal_init_gpio(void) {
     return (s_req_exp1 && s_req_exp3);
 }
 
+/* Liest nicht-blockierend alle gedrückten oder gehaltenen Tasten aus /dev/input/eventX aus */
 uint8_t hw_read_keys(void) {
     if (s_input_fd < 0) return 0;
     struct input_event ev; uint8_t m = 0;
@@ -154,6 +166,7 @@ uint8_t hw_read_keys(void) {
     return m;
 }
 
+/* Echtzeit-Thread für 1-Hz-Wellenpaketsteuerung (50 Zeitschlitze à 20 ms = 1 Vollwelle bei 50 Hz Netzfrequenz) */
 void* ssr_pwm_thread(void* arg) {
     (void)arg;
     enum gpiod_line_value last_vals[SSR_COUNT];
@@ -167,7 +180,7 @@ void* ssr_pwm_thread(void* arg) {
 
             for (int ch = 0; ch < SSR_COUNT; ch++) {
                 float d = apply_man_duty(s_ssr_map[ch], s_ssr_duty[ch]);
-                if (d > 0.01f && d < 0.15f) d = 0.15f;
+                if (d > 0.01f && d < 0.15f) d = 0.15f; /* Mindestdrehzahl-Schutz (15 %) gegen Festlaufen der Pumpen */
                 new_vals[ch] = (d > 0.01f && thr < d) ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE;
                 if (new_vals[ch] != last_vals[ch]) changed = true;
             }
@@ -182,6 +195,7 @@ void* ssr_pwm_thread(void* arg) {
             usleep(20000);
         }
     }
+    /* Sicherheitsabschaltung: beim Beenden des Threads alle SSR-Ausgänge deaktivieren */
     for (int ch = 0; ch < SSR_COUNT; ch++) last_vals[ch] = GPIOD_LINE_VALUE_INACTIVE;
     if (s_req_exp1) {
         pthread_mutex_lock(&s_i2c_mutex);
@@ -191,6 +205,7 @@ void* ssr_pwm_thread(void* arg) {
     return NULL;
 }
 
+/* Gibt beim Programmende alle libgpiod-Handles und das Input-Device sauber frei */
 void hal_cleanup_gpio(void) {
     if (s_req_exp1) { gpiod_line_request_release(s_req_exp1); s_req_exp1 = NULL; }
     if (s_req_exp3) { gpiod_line_request_release(s_req_exp3); s_req_exp3 = NULL; }

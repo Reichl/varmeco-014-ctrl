@@ -4,10 +4,12 @@
 #include <time.h>
 #include <sys/stat.h>
 
+/* Erstellt das Verzeichnis für die täglichen CSV-Protokolldateien, falls noch nicht vorhanden */
 void telemetry_init(void) {
     mkdir(CSV_LOG_DIR, 0755);
 }
 
+/* Exportiert sekündlich Live-Daten für das Web-Dashboard (/run) und schreibt alle 10s (bzw. bei Zapfung) ins CSV */
 void telemetry_update_1s(const SystemConfig *cfg,
                          float t_fwe_soll, float t_fwe_ein, float t_fwe_aus, float t_fwe_zirk,
                          float flow_l_min, float fws_pwm, bool zirk_on, uint32_t nn_steps,

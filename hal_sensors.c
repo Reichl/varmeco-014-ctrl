@@ -26,6 +26,7 @@ void hal_cleanup_gpio(void);
 static int   s_tz_fds[SENS_COUNT];
 static float s_temps[SENS_COUNT];
 
+/* Zuordnung der Sensor-IDs (0..17) zu den Kernel-Thermal-Zone-Namen im Device Tree */
 static const char* s_tz_names[SENS_COUNT] = {
     TZ_FWE_EIN, TZ_FWE_AUS, TZ_FWE_ZIRK,
     TZ_WQ1_VL, TZ_WQ1_RL, TZ_WQ2_VL, TZ_WQ2_RL,
@@ -34,12 +35,14 @@ static const char* s_tz_names[SENS_COUNT] = {
     TZ_SP_KO, "T-SP-KU", TZ_SP_R1, TZ_SP_R2
 };
 
+/* Liefert einen monoton steigenden Zeitstempel in Nanosekunden (unempfindlich gegenüber NTP-Uhrzeitsprüngen) */
 uint64_t get_time_ns(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ULL + ts.tv_nsec;
 }
 
+/* Durchsucht /sys/class/thermal nach dem gewünschten Sensornamen und öffnet dessen temp-Datei */
 static int open_tz(const char *name) {
     DIR *dir = opendir("/sys/class/thermal");
     if (!dir) return -1;
@@ -66,6 +69,7 @@ static int open_tz(const char *name) {
     return fd;
 }
 
+/* Liest einen Sensorwert (Milligrad) per pread, addiert den Fühler-Offset und glättet per Tiefpass (alpha) */
 static void read_sensor_idx(int idx, float alpha) {
     if (s_tz_fds[idx] < 0) return;
     char buf[32];
@@ -80,6 +84,7 @@ static void read_sensor_idx(int idx, float alpha) {
     }
 }
 
+/* Initialisiert GPIOs und öffnet alle 18 Temperatursensoren mit ungefiltertem Erstmesswert */
 bool hal_init_all(void) {
     if (!hal_init_gpio()) return false;
     for (int i = 0; i < SENS_COUNT; i++) {
@@ -90,6 +95,7 @@ bool hal_init_all(void) {
     return true;
 }
 
+/* Schließt alle offenen Thermal-Zone-Dateideskriptoren und gibt die GPIOs frei */
 void hal_cleanup_all(void) {
     hal_cleanup_gpio();
     for (int i = 0; i < SENS_COUNT; i++) {
@@ -97,18 +103,22 @@ void hal_cleanup_all(void) {
     }
 }
 
+/* Aktualisiert die 3 schnellen Frischwasser-Fühler (starke Rauschfilterung mit alpha = 0.2) */
 void hal_update_fast_sensors(void) {
     for (int i = SENS_FWE_EIN; i <= SENS_FWE_ZIRK; i++) read_sensor_idx(i, 0.2f);
 }
 
+/* Aktualisiert alle übrigen Anlagenfühler (Speicher, Heizkreise, Solar, Kessel) im 1-Sekunden-Takt */
 void hal_update_slow_sensors(void) {
     for (int i = SENS_WQ1_VL; i < SENS_COUNT; i++) read_sensor_idx(i, 0.4f);
 }
 
+/* Gibt die zuletzt gefilterte Temperatur in °C zurück (-127.0 °C bei ungültiger Sensor-ID) */
 float hal_get_temp(SensorId id) {
     return (id < SENS_COUNT) ? s_temps[id] : -127.0f;
 }
 
+/* Hintergrund-Thread zur Volumenstrommessung (L/min) aus Zeitabständen der /dev/pps0-Impulse */
 void* pps_flow_thread(void* arg) {
     (void)arg;
     int fd = open(PPS_DEVICE_PATH, O_RDWR);

@@ -4,14 +4,16 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+/* Speicherpfade und Magic-Number zur Versionsprüfung der binären Konfigurationsdatei */
 #define CONFIG_FILE      "/var/lib/varmeco_ctrl/system_config.bin"
 #define CONFIG_TMP_FILE  "/var/lib/varmeco_ctrl/system_config.tmp"
 #define CONFIG_MAGIC     0x564D4333 // "VMC3" (neue Version mit Sandler-Service-Daten)
 
+/* Konstanten für das Wochenprogramm (5 Schaltzeitpunkte pro Tag) */
 #define SCHEDULE_SLOTS   5
-#define HG_SLOT_OFF      -100.0f
+#define HG_SLOT_OFF      -100.0f // Spezieller Sollwert: Heizkreis im Zeitfenster komplett abschalten
 
-// Handbetrieb-Modi für Ausgänge (wie im Sandler-Menü S. 5)
+/* Handbetrieb-Modi für einzelne Ausgänge im Servicemenü (wie im Sandler-Menü S. 5) */
 typedef enum {
     MAN_AUTO = 0,
     MAN_OFF  = 1,
@@ -37,12 +39,14 @@ typedef enum {
     OUT_COUNT
 } OutputChannel;
 
+/* Einzelner Schaltzeitpunkt im Wochenprogramm (Stunde >= 24 bedeutet: Slot ist deaktiviert) */
 typedef struct {
     uint8_t hour;
     uint8_t minute;
     float   value;
 } TimeSlot;
 
+/* Zentrale Konfigurationsstruktur der gesamten Heizungs- und Frischwassersteuerung */
 typedef struct {
     // 1. Fühler-Korrekturwerte in K (Sandler S. 4: z.B. TF01 = -1.5 K)
     float sensor_corr[18]; // Entspricht SensorId 0..17 aus hal_odroid.h
@@ -148,10 +152,12 @@ typedef struct {
 #define DEF_WQ1_LOCK_MIN         60
 
 
+/* Initialisierung sowie absturzsicheres Laden/Speichern der Systemkonfiguration */
 void  config_set_defaults(SystemConfig *cfg);
 bool  config_load(SystemConfig *cfg);
 bool  config_save(const SystemConfig *cfg);
 
+/* Ermittelt den aktuell gültigen Sollwert aus dem Wochenprogramm (Werktag / Wochenende) */
 float config_get_active_fwe_soll(const SystemConfig *cfg);
 float config_get_active_hg_shift(const SystemConfig *cfg, int hg_id);
 

@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-// Alle 17 aktiven KTY-Sensoren aus deinem Device Tree
+/* Indizes aller 18 KTY-Temperatursensoren entsprechend der Reihenfolge in s_tz_names */
 typedef enum {
     SENS_FWE_EIN = 0, SENS_FWE_AUS, SENS_FWE_ZIRK, // Schnelle FWS-Sensoren (20ms)
     SENS_WQ1_VL, SENS_WQ1_RL,                      // Wärmequelle 1
@@ -17,7 +17,7 @@ typedef enum {
     SENS_COUNT
 } SensorId;
 
-// SSR-PWM Kanäle auf TCA6424 (gpio_expander1 @ 0x23)
+/* Kanäle für die 1-Hz-Wellenpaket-PWM auf dem I2C-Port-Expander TCA6424 (0x23) */
 typedef enum {
     SSR_PUMP_FW = 0,
     SSR_SOL_KOL_P,
@@ -32,6 +32,7 @@ typedef enum {
     SSR_COUNT
 } SsrChannel;
 
+/* Hardware-Abstraktionsschicht: Zeitbasis, Initialisierung, Sensorik und PWM-Steuerung */
 uint64_t get_time_ns(void);
 bool     hal_init_all(void);
 void     hal_cleanup_all(void);
@@ -40,6 +41,7 @@ float    hal_get_temp(SensorId id);
 void     hal_update_fast_sensors(void);
 void     hal_update_slow_sensors(void);
 
+/* POSIX-Hintergrund-Threads für SSR-Wellenpaketsteuerung und PPS-Durchflussmessung */
 void*    ssr_pwm_thread(void* arg);
 void*    pps_flow_thread(void* arg);
 

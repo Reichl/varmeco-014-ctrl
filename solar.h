@@ -15,6 +15,7 @@
 #define SOL_RAMP_DIFF_END_K     12.0f   // Ab 12.0 K Diff -> Pmax (100%)
 
 
+/* Linux GPIO-Line- und Thermal-Zone-Namen für Solarpumpen, Umschaltventil und Fühler */
 #define LINE_SOL_KOL_P  "SOL-KOL-P"
 #define LINE_SOL_HK_P   "SOL-HK-P"
 #define LINE_SOL_FG_V   "SOL-FG-V"
@@ -23,6 +24,7 @@
 #define TZ_SP_R2        "T-SP-R2"
 #define TZ_SP_KO        "T-SP-KO"
 
+/* Laufzeitzustand der zweikreisigen Solaranlage (Kollektorkreis & Speicherladekreis) */
 typedef struct {
     bool kol_pump_on;
     bool hk_pump_on;
@@ -32,6 +34,7 @@ typedef struct {
     float hk_pwm;
 } SolarController;
 
+/* Hardware-Schnittstellen und 1-Sekunden-Regelungsfunktion für die Solarthermie */
 void hw_set_sol_kol_pwm(float duty);
 void hw_set_sol_hk_pwm(float duty);
 void hw_set_sol_fg_valve(bool on);

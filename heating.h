@@ -19,6 +19,7 @@
 #define HG_MIXER_CYCLE_S        10      // Zykluszeit Puls-Pause (10s)
 #define HG_MIXER_MIN_PULSE_S    1.0f
 
+/* Linux GPIO-Line- und Thermal-Zone-Namen für Pumpen, 3-Punkt-Mischer und Temperaturfühler */
 #define LINE_HG1_P      "HG1-P"
 #define LINE_HG2_P      "HG2-P"
 #define LINE_HG1_MI_DN  "HG1-MI-DN"
@@ -31,6 +32,7 @@
 #define TZ_HG2_VL       "T-HG2-VL"
 #define TZ_HG2_RL       "T-HG2-RL"
 
+/* Konfigurations- und Laufzeitdaten eines witterungsgeführten Heizkreises (HG1 / HG2) */
 typedef struct {
     int id;
     bool enabled, active;
@@ -40,6 +42,7 @@ typedef struct {
     int mixer_dir, pulse_timer_s, close_timer_s;
 } HeatingCircuit;
 
+/* Hardware-Schnittstellen und 1-Sekunden-Regelungsfunktion für einen Heizkreis */
 void hw_set_hg_pump_pwm(int id, float duty);
 void hw_set_hg_mixer(int id, int dir);
 

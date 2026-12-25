@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
+# Einbinden der Standard-Bibliotheken (entspricht #include in C)
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import json, os, glob
 
+# Komplette Webseite (HTML, CSS und JavaScript) als mehrzeilige String-Konstante im Speicher.
+# Das JavaScript im Browser holt sich jede Sekunde die Live-Daten (/api/status) und alle 10s den Verlauf (/api/history).
 HTML_PAGE = """<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Varmeco 014-2 Monitor</title>
@@ -101,30 +104,42 @@ setInterval(refresh, 1000); refresh();
 setInterval(refreshChart, 10000); refreshChart();
 </script></body></html>"""
 
+# Liest die letzten ~60 Minuten (360 Zeilen à 10 Sekunden) aus der neuesten Tages-CSV-Datei
+# und wandelt sie für das Diagramm im Browser in ein JSON-Byte-Array um.
 def get_history_json():
+    # Alle Tages-CSVs suchen und alphabetisch sortieren (files[-1] ist immer das neueste Datum)
     files = sorted(glob.glob('/var/log/varmeco/varmeco_*.csv'))
     if not files: return b'[]'
+    # Datei öffnen ('with' schließt das File-Handle automatisch am Blockende, wie fclose() in C)
     with open(files[-1], 'r') as f:
+        # Kopfzeile [1:] überspringen und nur die letzten 360 Messpunkte [-360:] behalten
         lines = f.read().splitlines()[1:][-360:]
     out = []
     for ln in lines:
+        # Zeile am Semikolon in ein String-Array zerlegen (wie strtok in C)
         p = ln.split(';')
         if len(p) >= 20:
+            # Messwerte als Key-Value-Struktur (Dictionary, ähnlich einem C-struct) anhängen
             out.append({'t': p[0], 'aussen': float(p[1]), 'fwe_aus': float(p[4]), 'koll': float(p[8]),
                         'sp_ko': float(p[10]), 'sp_r2': float(p[13]), 'hg1_vl': float(p[15]),
                         'hg2_vl': float(p[17]), 'wq1_vl': float(p[18])})
+    # Liste in einen UTF-8-kodierten JSON-String umwandeln (fertig zum Senden über den Socket)
     return json.dumps(out).encode('utf-8')
 
+# HTTP-Request-Handler: Wird vom Webserver bei jeder Browser-Anfrage (GET) aufgerufen
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        # 1. Live-Daten-Endpunkt: Liefert die vom C-Programm im RAM (/run) erzeugte JSON-Datei aus
         if self.path == '/api/status':
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
             try:
                 with open('/run/varmeco_status.json', 'rb') as f: self.wfile.write(f.read())
             except FileNotFoundError: self.wfile.write(b'{}')
+        # 2. Verlaufs-Endpunkt: Liefert die aufbereiteten 60-Minuten-Diagrammdaten als JSON
         elif self.path == '/api/history':
             self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
             self.wfile.write(get_history_json())
+        # 3. Download-Endpunkt: Sendet die komplette heutige CSV-Protokolldatei als Datei-Download
         elif self.path == '/csv':
             files = sorted(glob.glob('/var/log/varmeco/varmeco_*.csv'))
             if files:
@@ -132,10 +147,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header('Content-Disposition', f'attachment; filename="{os.path.basename(files[-1])}"'); self.end_headers()
                 with open(files[-1], 'rb') as f: self.wfile.write(f.read())
             else: self.send_error(404)
+        # 4. Standard-Route ('/'): Sendet die oben definierte HTML/JS-Weboberfläche an den Browser
         else:
             self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers()
             self.wfile.write(HTML_PAGE.encode('utf-8'))
+    # Unterdrückt die standardmäßige Konsolenausgabe bei jedem HTTP-Zugriff (spart CPU & Log-Spam)
     def log_message(self, *args): pass
 
+# Hauptprogramm (entspricht int main() in C): Startet den Webserver auf Port 8080 für alle Netzwerkschnittstellen
 if __name__ == '__main__':
     HTTPServer(('0.0.0.0', 8080), Handler).serve_forever()

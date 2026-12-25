@@ -8,10 +8,12 @@
 #include "heating.h"
 #include "heat_sources.h"
 
+/* Dateipfade für Live-JSON im RAM (/run) und dauerhafte Tages-CSV-Logs (/var/log) */
 #define JSON_STATUS_FILE "/run/varmeco_status.json"
 #define JSON_STATUS_TMP  "/run/varmeco_status.tmp"
 #define CSV_LOG_DIR      "/var/log/varmeco"
 
+/* Initialisierung des Log-Verzeichnisses sowie 1-Sekunden-Export für Web-Dashboard und Langzeit-Logging */
 void telemetry_init(void);
 void telemetry_update_1s(const SystemConfig *cfg,
                          float t_fwe_soll, float t_fwe_ein, float t_fwe_aus, float t_fwe_zirk,

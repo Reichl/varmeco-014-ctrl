@@ -9,17 +9,20 @@
 #include <signal.h>
 #include <pthread.h>
 
+/* Zeitbasis der Hauptschleife (10 ms) sowie Teiler für 20-ms-, 50-ms- und 1-s-Aufgaben */
 #define LOOP_PERIOD_US       10000U
 #define TICKS_20MS           2
 #define TICKS_50MS           5
 #define TICKS_1S             100
 #define PPS_TIMEOUT_NS       1000000000ULL
 
+/* Globale Laufzeitvariablen für Signalabbruch, Durchfluss-Thread und Anlagenkonfiguration */
 volatile sig_atomic_t g_running = 1;
 volatile float g_flow_l_min = 0.0f;
 volatile uint64_t g_last_pps_ns = 0;
 SystemConfig g_cfg;
 
+/* Signal-Handler für sauberes Herunterfahren bei SIGINT (Strg+C) oder SIGTERM (systemd stop) */
 void handle_signal(int sig) { (void)sig; g_running = 0; }
 
 int main(void) {
@@ -28,6 +31,7 @@ int main(void) {
 
     printf("=== Varmeco/Sandler SYSTEM 014-2 (Odroid-U3) ===\n");
 
+    /* 1. Konfiguration, Hardware-Abstraktion (GPIOs & Sensoren), Telemetrie und LCD initialisieren */
     config_load(&g_cfg);
 
     if (!hal_init_all()) {
@@ -40,6 +44,7 @@ int main(void) {
     LcdDisplay lcd;
     lcd_init(&lcd);
     
+    /* 2. Neuronales Netz (ggf. aus Flash-Datei) sowie alle Regler-Module initialisieren */
     NeuralNet nn; uint32_t train_steps = 0;
     if (!nn_load_weights(&nn, &train_steps)) nn_init(&nn);
 
@@ -49,6 +54,7 @@ int main(void) {
     HeatingCircuit hg1, hg2; heating_init(&hg1, 1); heating_init(&hg2, 2);
     HeatSourceController wq; wq_init(&wq);
 
+    /* 3. Echtzeit-Hintergrund-Threads für SSR-Wellenpaket-PWM und PPS-Durchflussmessung starten */
     pthread_t t_ssr, t_pps;
     pthread_create(&t_ssr, NULL, ssr_pwm_thread, NULL);
     pthread_create(&t_pps, NULL, pps_flow_thread, NULL);
@@ -58,15 +64,19 @@ int main(void) {
     int tick_20ms = 0, tick_50ms = 0, tick_1s = 0;
     bool was_tap = false, learned = false;
 
+    /* 4. Hauptregelschleife im 10-ms-Raster */
     while (g_running) {
+	/* Schnelle FWS-Sensoren bei Zapfung/Zirkulation alle 20 ms, im Ruhezustand alle 100 ms lesen */
 	int fast_interval = (g_flow_l_min > FWS_MIN_FLOW_L_MIN || zirk.state == ZIRK_RUNNING) ? 2 : 10;
     	if (++tick_20ms >= fast_interval) {
         tick_20ms = 0;
         hal_update_fast_sensors();
     	}
 
+        /* Komfort-Zirkulations-Zustandsmaschine (Kurzzapferkennung) im 10-ms-Takt ausführen */
         bool zirk_on = zirk_update_10ms(&zirk, &g_cfg, g_flow_l_min, hal_get_temp(SENS_FWE_EIN), hal_get_temp(SENS_FWE_ZIRK), t_soll);
 
+        /* Alle 50 ms: Bedientasten abfragen und bei Eingabe das LCD sofort aktualisieren */
         if (++tick_50ms >= TICKS_50MS) {
             tick_50ms = 0;
             if (lcd_handle_keys(&lcd, hw_read_keys(), &g_cfg)) {
@@ -78,9 +88,11 @@ int main(void) {
             }
         }
 
+        /* Alle 1000 ms (1 Hz): langsame Sensoren, Wochenprogramme und sämtliche Anlagenregler berechnen */
         if (++tick_1s >= TICKS_1S) {
             tick_1s = 0;
             hal_update_slow_sensors();
+            /* Durchfluss auf 0 setzen, falls seit über 1 Sekunde kein Wasserzähler-Impuls einging */
             if (get_time_ns() - g_last_pps_ns > PPS_TIMEOUT_NS) g_flow_l_min = 0.0f;
 
 	    // Aktuelle Werte aus Konfiguration & Wochenprogramm übernehmen
@@ -99,15 +111,19 @@ int main(void) {
             float flow = g_flow_l_min, t_ein = hal_get_temp(SENS_FWE_EIN), t_aus = hal_get_temp(SENS_FWE_AUS);
             float dt_aus = t_aus - t_aus_prev; t_aus_prev = t_aus;
 
+            /* Verbrühschutz bei Überschreiten der Maximaltemperatur */
             if (t_aus >= g_cfg.fwe_max_temp) fws_pwm = 0.0f;
             else if (flow < FWS_MIN_FLOW_L_MIN && !zirk_on) {
+                /* Ruhezustand ohne Zapfung: Pumpe aus, Totzeit-Historie löschen, gelernte NN-Gewichte sichern */
                 fws_pwm = 0.0f;
                 for (int i = 0; i < DEADTIME_STEPS; i++) hist[i].valid = false;
                 if (was_tap && learned) { nn_save_weights(&nn, train_steps); learned = false; }
                 was_tap = false;
             } else if (flow < FWS_MIN_FLOW_L_MIN && zirk_on) {
+                /* Reine Zirkulations-Nachheizung mit sanfter P-Regelung */
                 fws_pwm = (t_aus < t_soll) ? fminf(fmaxf(FWS_ZIRK_PWM_MIN + (t_soll - t_aus) * FWS_ZIRK_P_GAIN, FWS_ZIRK_PWM_MIN), FWS_ZIRK_PWM_MAX) : 0.0f;
             } else {
+                /* Aktive Warmwasserzapfung: physikalische Vorsteuerung + neuronale Netz-Korrektur */
                 was_tap = true;
                 float in[INPUT_NODES] = {
                     t_soll / NN_NORM_TEMP_DIV, t_aus / NN_NORM_TEMP_DIV, (t_soll - t_aus) / NN_NORM_ERR_DIV,
@@ -118,6 +134,7 @@ int main(void) {
                 float ff = (flow * (t_soll - FWS_COLD_WATER_EST_C)) / (FWS_FF_SCALE_FACTOR * delta_puf);
                 fws_pwm = fminf(fmaxf(ff + (nn_out - NN_OUT_NEUTRAL), 0.0f), 1.0f);
 
+                /* Online-Training des neuronalen Netzes anhand des um DEADTIME_STEPS verzögerten Regelfehlers */
                 HistoryStep *past = &hist[h_idx];
                 if (past->valid && t_ein > t_soll + FWS_NN_LEARN_MIN_DIFF_K) {
                     nn_train_delayed(&nn, past, (t_soll - t_aus) / NN_NORM_ERR_DIV);
@@ -157,6 +174,7 @@ int main(void) {
         usleep(LOOP_PERIOD_US);
     }
 
+    /* 5. Geordnetes Herunterfahren: Threads beenden, Lernstände & Konfiguration speichern, GPIOs freigeben */
     printf("\n[SYSTEM] Beende Steuerung sicher...\n");
     pthread_join(t_ssr, NULL);
     pthread_cancel(t_pps); pthread_join(t_pps, NULL);

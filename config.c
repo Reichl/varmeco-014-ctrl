@@ -5,8 +5,10 @@
 #include <time.h>
 #include <sys/stat.h>
 
+/* Binär-Header zur Validierung von Dateiformat, Strukturgröße und Prüfsumme */
 typedef struct { uint32_t magic, size, crc32; } ConfigHeader;
 
+/* Berechnet eine Standard-CRC32-Prüfsumme (IEEE 802.3), um beschädigte Flash-Dateien zu erkennen */
 static uint32_t cfg_crc32(const void *data, size_t len) {
     const uint8_t *b = (const uint8_t *)data;
     uint32_t crc = 0xFFFFFFFF;
@@ -17,6 +19,7 @@ static uint32_t cfg_crc32(const void *data, size_t len) {
     return ~crc;
 }
 
+/* Setzt alle Anlagenparameter und Wochenprogramme auf die dokumentierten Werkseinstellungen zurück */
 void config_set_defaults(SystemConfig *cfg) {
     memset(cfg, 0, sizeof(SystemConfig));
 
@@ -66,6 +69,7 @@ void config_set_defaults(SystemConfig *cfg) {
     cfg->wq2_enabled        = false;
     cfg->wq2_has_rla        = false;
 
+    /* Standard-Schaltzeiten (Mo-Fr und Sa-So identisch); Stunde = 24 markiert ungenutzte Slots */
     TimeSlot def_fwe[5] = {{6,0,46.0f}, {8,30,42.0f}, {12,0,45.0f}, {18,0,47.0f}, {22,30,40.0f}};
     TimeSlot def_hg1[5] = {{5,0, 0.0f}, {21,0,HG_SLOT_OFF}, {24,0,0.0f}, {24,0,0.0f}, {24,0,0.0f}};
     TimeSlot def_hg2[5] = {{5,0, 0.0f}, {22,0,HG_SLOT_OFF}, {24,0,0.0f}, {24,0,0.0f}, {24,0,0.0f}};
@@ -77,11 +81,13 @@ void config_set_defaults(SystemConfig *cfg) {
     }
 }
 
+/* Speichert die Konfiguration atomar (erst in .tmp schreiben, fsync auf Flash, dann umbenennen) */
 bool config_save(const SystemConfig *cfg) {
     mkdir("/var/lib/varmeco_ctrl", 0755);
     FILE *fp = fopen(CONFIG_TMP_FILE, "wb");
     if (!fp) return false;
 
+    /* Handbetrieb-Overrides vor dem Speichern löschen, damit die Anlage nach Reboot sicher im Automatikbetrieb startet */
     SystemConfig clean = *cfg;
     memset(clean.manual_mode, MAN_AUTO, sizeof(clean.manual_mode));
 
@@ -94,6 +100,7 @@ bool config_save(const SystemConfig *cfg) {
     return (rename(CONFIG_TMP_FILE, CONFIG_FILE) == 0);
 }
 
+/* Lädt die gespeicherte Konfiguration; bei fehlender/defekter Datei oder Versionssprung greifen Werkseinstellungen */
 bool config_load(SystemConfig *cfg) {
     FILE *fp = fopen(CONFIG_FILE, "rb");
     if (!fp) { config_set_defaults(cfg); return false; }
@@ -109,22 +116,26 @@ bool config_load(SystemConfig *cfg) {
     return true;
 }
 
+/* Wertet das Wochenprogramm (Index 0 = Mo-Fr, Index 1 = Sa-So) für die aktuelle Uhrzeit aus */
 static float eval_schedule(const TimeSlot slots[2][SCHEDULE_SLOTS], float fallback) {
     time_t now = time(NULL);
     struct tm tm_now;
     localtime_r(&now, &tm_now);
-    int today = (tm_now.tm_wday == 0 || tm_now.tm_wday == 6) ? 1 : 0;
-    int yest  = (tm_now.tm_wday == 1) ? 1 : ((tm_now.tm_wday == 6) ? 0 : today);
+    int today = (tm_now.tm_wday == 0 || tm_now.tm_wday == 6) ? 1 : 0;            /* Heutiges Tagesprofil */
+    int yest  = (tm_now.tm_wday == 1) ? 1 : ((tm_now.tm_wday == 6) ? 0 : today); /* Profil des Vortags (für Nachtübergang) */
     int now_min = tm_now.tm_hour * 60 + tm_now.tm_min;
     float val = fallback;
     int best = -1;
 
+    /* 1. Den spätesten bereits erreichten Schaltpunkt des heutigen Tages suchen */
     for (int i = 0; i < SCHEDULE_SLOTS; i++) {
         if (slots[today][i].hour >= 24) continue;
         int sm = slots[today][i].hour * 60 + slots[today][i].minute;
         if (sm <= now_min && sm >= best) { best = sm; val = slots[today][i].value; }
     }
     if (best >= 0) return val;
+
+    /* 2. Falls vor dem ersten Schaltpunkt heute (z. B. 02:00 Uhr): letzten Schaltpunkt vom Vortag übernehmen */
     for (int i = 0; i < SCHEDULE_SLOTS; i++) {
         if (slots[yest][i].hour >= 24) continue;
         int sm = slots[yest][i].hour * 60 + slots[yest][i].minute;
@@ -133,5 +144,7 @@ static float eval_schedule(const TimeSlot slots[2][SCHEDULE_SLOTS], float fallba
     return val;
 }
 
+/* Gibt die aktuell gültige Warmwasser-Solltemperatur (°C) laut Zeitprogramm zurück */
 float config_get_active_fwe_soll(const SystemConfig *cfg) { return eval_schedule(cfg->sched_fwe, cfg->fwe_t_soll_default); }
+/* Gibt die aktuell gültige Heizkurven-Parallelverschiebung (K) oder HG_SLOT_OFF für HG1/HG2 zurück */
 float config_get_active_hg_shift(const SystemConfig *cfg, int hg_id) { return eval_schedule(hg_id == 1 ? cfg->sched_hg1 : cfg->sched_hg2, 0.0f); }

@@ -20,13 +20,15 @@
 #define FWS_NN_LEARN_MIN_DIFF_K 3.0f    // Min. Puffer-Uebertemperatur fuer NN-Training
 #define FWS_NN_MAX_RISE_K       5.0f    // Schneller Ruecklaufanstieg fuer Zirk-Stopp
 
+/* Skalierungs- und Initialisierungsparameter für das neuronale Netz (Eingänge auf ~0..1 normiert) */
 #define NN_INIT_WEIGHT_RANGE    0.2f
 #define NN_NORM_TEMP_DIV        100.0f
 #define NN_NORM_ERR_DIV         50.0f
 #define NN_NORM_FLOW_DIV        30.0f
 #define NN_NORM_DT_DIV          10.0f
-#define NN_OUT_NEUTRAL          0.5f
+#define NN_OUT_NEUTRAL          0.5f    // Neutraler Ausgangswert (entspricht 0.0 Korrektur auf Vorsteuerung)
 
+/* Linux libgpiod Line-Namen laut Device Tree */
 #define CONSUMER_NAME          "varmeco_ctrl"
 #define LINE_PUMP_FW           "PUMP_FW"
 #define LINE_PUMP_ZR           "PUMP_ZR"
@@ -36,6 +38,7 @@
 #define LINE_KEY_UP            "KEY_UP"
 #define LINE_KEY_DOWN          "KEY_DOWN"
 
+/* Linux Thermal-Zone-Namen für die schnellen KTY-Sensoren der Frischwasserstation */
 #define TZ_FWE_EIN             "T-FWE-Eintritt"
 #define TZ_FWE_AUS             "T-FWE-Austritt"
 #define TZ_FWE_ZIRK            "T-FWE-Zirk"
@@ -50,11 +53,13 @@
 #define MAX_TEMP_LIMIT         65.0f
 #define PPS_IMPULSES_PER_LITER 450.0f
 
+/* Topologie und Lernparameter des neuronalen FWS-Reglers */
 #define INPUT_NODES            6
 #define HIDDEN_NODES           10
 #define LEARNING_RATE          0.015f
-#define DEADTIME_STEPS         2
+#define DEADTIME_STEPS         2       // Totzeitkompensation (2 Sekunden Verzögerung der Regelstrecke)
 
+/* Zeit- und Temperaturschwellen für die Komfort-Zirkulation (Kurzzapf-Erkennung) */
 #define ZIRK_TAP_MIN_MS        500
 #define ZIRK_TAP_MAX_MS        4000
 #define ZIRK_RUN_TIME_S        180
@@ -62,8 +67,10 @@
 #define ZIRK_STOP_HYST_K       3.0f
 #define ZIRK_MAX_RISE_K        5.0f
 
+/* Bitmasken für die 4 Hardware-Bedientasten am Display */
 enum { BTN_ESC = 1, BTN_ENTER = 2, BTN_UP = 4, BTN_DOWN = 8 };
 
+/* Mehrschichtiges Perzeptron (6 -> 10 -> 1) zur adaptiven Korrektur der FWS-Pumpenleistung */
 typedef struct {
     float w_ih[INPUT_NODES][HIDDEN_NODES];
     float b_h[HIDDEN_NODES];
@@ -73,10 +80,12 @@ typedef struct {
     float final_out;
 } NeuralNet;
 
+/* Binär-Header zur Validierung der gespeicherten NN-Gewichte auf Flash */
 typedef struct {
     uint32_t magic, input_nodes, hidden_nodes, train_steps, crc32;
 } WeightsHeader;
 
+/* Ringspeicher-Eintrag: speichert vergangene Netzzustände zur verzögerten Fehlerzuordnung */
 typedef struct {
     float inputs[INPUT_NODES];
     float hidden_out[HIDDEN_NODES];
@@ -84,8 +93,10 @@ typedef struct {
     bool valid;
 } HistoryStep;
 
+/* Zustände der Komfort-Zirkulations-Steuerung */
 typedef enum { ZIRK_IDLE, ZIRK_TAP_DETECT, ZIRK_RUNNING, ZIRK_COOLDOWN } ZirkState;
 
+/* Laufzeitdaten der Zirkulationssteuerung */
 typedef struct {
     ZirkState state;
     uint32_t tap_timer_ms, state_timer_s;
@@ -93,6 +104,7 @@ typedef struct {
     bool pump_on;
 } ZirkController;
 
+/* Laufzeitzustand des 2x20-Zeichen HD44780 LCD-Displays und der Menü-Navigation */
 typedef struct {
     int fd;
     bool in_setup;
@@ -105,19 +117,23 @@ typedef struct {
     char last_screen[41];
 } LcdDisplay;
 
+/* Hardware-Schnittstellen für Zirkulationspumpe und Tastenabfrage */
 void    hw_set_pump_zr(bool on);
 uint8_t hw_read_keys(void);
 
+/* Funktionen des neuronalen Netzes (Initialisierung, Inferenz, verzögertes Training, Persistenz) */
 void  nn_init(NeuralNet *nn);
 float nn_forward(NeuralNet *nn, float inputs[INPUT_NODES]);
 void  nn_train_delayed(NeuralNet *nn, HistoryStep *past, float current_error);
 bool  nn_save_weights(const NeuralNet *nn, uint32_t train_steps);
 bool  nn_load_weights(NeuralNet *nn, uint32_t *train_steps);
 
+/* Funktionen der Zirkulationssteuerung */
 void zirk_init(ZirkController *zc);
 void zirk_set_pump(ZirkController *zc, bool on);
 bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg, float flow_l_min, float t_fwe_ein, float t_fwe_zirk, float t_soll);
 
+/* Funktionen für LCD-Anzeige, Hintergrundbeleuchtung und Menüführung */
 void lcd_init(LcdDisplay *lcd);
 void lcd_cleanup(LcdDisplay *lcd);
 void lcd_set_backlight(LcdDisplay *lcd, bool on);

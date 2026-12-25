@@ -9,6 +9,7 @@
 
 void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char *l1, char *l2);
 
+/* Schaltet die Display-Hintergrundbeleuchtung per Kernel-LCD-Escape-Sequenz und setzt den 60s-Timer zurück */
 void lcd_set_backlight(LcdDisplay *lcd, bool on) {
     if (lcd->fd < 0) return;
     if (on) {
@@ -24,6 +25,7 @@ void lcd_set_backlight(LcdDisplay *lcd, bool on) {
     }
 }
 
+/* Öffnet /dev/lcd, löscht den Bildschirm, blendet den Cursor aus und aktiviert die Beleuchtung */
 void lcd_init(LcdDisplay *lcd) {
     memset(lcd, 0, sizeof(LcdDisplay));
     lcd->fd = open(LCD_DEVICE_PATH, O_WRONLY | O_NONBLOCK);
@@ -33,6 +35,7 @@ void lcd_init(LcdDisplay *lcd) {
     lcd_set_backlight(lcd, true);
 }
 
+/* Schaltet beim Programmende die Beleuchtung aus und zeigt eine Abschiedsmeldung an */
 void lcd_cleanup(LcdDisplay *lcd) {
     if (lcd->fd >= 0) {
         lcd_set_backlight(lcd, false);
@@ -42,6 +45,7 @@ void lcd_cleanup(LcdDisplay *lcd) {
     }
 }
 
+/* Sekündlicher Timeout-Zähler: speichert ungesicherte Setup-Änderungen und schaltet nach 60s das Licht aus */
 void lcd_tick_1s(LcdDisplay *lcd, SystemConfig *cfg) {
     if (lcd->fd < 0 || !lcd->backlight_on) return;
     if (lcd->bl_timer_s > 0) lcd->bl_timer_s--;
@@ -52,6 +56,7 @@ void lcd_tick_1s(LcdDisplay *lcd, SystemConfig *cfg) {
     }
 }
 
+/* Aktualisiert den 2x20-Zeichen-Bildschirminhalt nur bei aktivem Backlight und tatsächlicher Textänderung */
 void lcd_update_system(LcdDisplay *lcd, const SystemConfig *cfg, float t_soll, float t_ein, float t_aus, float t_zrk,
                        float flow, float fws_pwm, bool zirk_on, uint32_t nn_steps,
                        const SolarController *sol, float t_koll, float t_sp_ko, float t_sp_r2,
@@ -64,6 +69,7 @@ void lcd_update_system(LcdDisplay *lcd, const SystemConfig *cfg, float t_soll, f
     if (lcd->in_setup) {
         lcd_format_setup_line(lcd, cfg, l1, l2);
     } else {
+        /* 5 Statusseiten: 0=Warmwasser, 1=Zirkulation, 2=Solar/Puffer, 3=Heizkreise, 4=Wärmequellen & NN */
         switch (lcd->status_page) {
             case 0: snprintf(l1, sizeof(l1), "WW:%4.1f/%4.1fC %4.1fL", t_aus, t_soll, flow);
                     snprintf(l2, sizeof(l2), "Puf:%2.0fC PWM:%3.0f%% Z:%d", t_ein, fws_pwm * 100.0f, zirk_on); break;
@@ -78,6 +84,7 @@ void lcd_update_system(LcdDisplay *lcd, const SystemConfig *cfg, float t_soll, f
         }
     }
 
+    /* Nur bei geändertem Display-Inhalt auf /dev/lcd schreiben (minimiert I2C-Bus-Traffic) */
     char scr[41];
     snprintf(scr, sizeof(scr), "%-20.20s%-20.20s", l1, l2);
     if (strcmp(scr, lcd->last_screen) != 0) {

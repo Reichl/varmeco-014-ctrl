@@ -1,9 +1,11 @@
 #include "fws_control.h"
 #include <stdio.h>
 
+/* Datentypen und Struktur für alle editierbaren Parameter im LCD-Servicemenü */
 typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_MAN, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
 typedef struct { const char *label; MenuItemType type; void *ptr; float min_v, max_v, step; } MenuItem;
 
+/* Baut die flache Menüstruktur mit allen Anlagenparametern, Handbetrieb-Kanälen und Zeitprogrammen auf */
 static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     int n = 0;
     #define ADD_F(l,p,mn,mx,st) if(n<max) items[n++]=(MenuItem){l,ITEM_FLOAT,p,mn,mx,st}
@@ -58,6 +60,7 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     return n;
 }
 
+/* Formatiert den aktuell gewählten Menüpunkt und dessen Wert (inkl. Bearbeitungs-Sternchen '*') für das 2x20-LCD */
 void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char *l1, char *l2) {
     MenuItem items[96]; build_menu((SystemConfig*)cfg, items, 96);
     MenuItem *it = &items[lcd->menu_idx];
@@ -79,11 +82,13 @@ void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char 
     }
 }
 
+/* Verarbeitet Tastendrücke (UP, DOWN, ENTER, ESC) für Statusseiten-Wechsel, Menünavigation und Werte-Editierung */
 bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
     if (pressed == 0) return false;
     lcd_set_backlight(lcd, true);
     MenuItem items[96]; int total = build_menu(cfg, items, 96);
 
+    /* 1. Status-Ansicht: zwischen den 5 Info-Seiten blättern oder per ENTER ins Setup wechseln */
     if (!lcd->in_setup) {
         if (pressed & BTN_DOWN) lcd->status_page = (lcd->status_page + 1) % 5;
         if (pressed & BTN_UP)   lcd->status_page = (lcd->status_page + 4) % 5;
