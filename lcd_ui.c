@@ -13,8 +13,11 @@ void lcd_set_backlight(LcdDisplay *lcd, bool on) {
     if (lcd->fd < 0) return;
     if (on) {
         lcd->bl_timer_s = LCD_BL_TIMEOUT_S;
-        if (write(lcd->fd, "\x1b[L+", 4) < 0) {}
-        lcd->backlight_on = true;
+        if (!lcd->backlight_on) {
+            if (write(lcd->fd, "\x1b[L+", 4) < 0) {}
+            lcd->backlight_on = true;
+            lcd->last_screen[0] = '\0'; // Erzwingt sofortiges Neuzeichnen beim Aufwecken
+        }
     } else if (lcd->backlight_on) {
         if (write(lcd->fd, "\x1b[L-", 4) < 0) {}
         lcd->backlight_on = false;
@@ -54,9 +57,10 @@ void lcd_update_system(LcdDisplay *lcd, const SystemConfig *cfg, float t_soll, f
                        const SolarController *sol, float t_koll, float t_sp_ko, float t_sp_r2,
                        const HeatingCircuit *hg1, const HeatingCircuit *hg2, float t_aus_luft,
                        const HeatSourceController *wq, float t_wq1_vl) {
-    if (lcd->fd < 0) return;
-    char l1[32], l2[32];
+    // Keine I2C-Last erzeugen, wenn Display-Beleuchtung aus ist!
+    if (lcd->fd < 0 || !lcd->backlight_on) return;
 
+    char l1[32], l2[32];
     if (lcd->in_setup) {
         lcd_format_setup_line(lcd, cfg, l1, l2);
     } else {

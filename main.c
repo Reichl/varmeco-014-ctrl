@@ -26,11 +26,20 @@ int main(void) {
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
 
+    printf("=== Varmeco/Sandler SYSTEM 014-2 (Odroid-U3) ===\n");
+
     config_load(&g_cfg);
-    if (!hal_init_all()) return 1;
+
+    if (!hal_init_all()) {
+	fprintf(stderr, "[FEHLER] Hardware-Init!\n");
+	return 1;
+    }
+
     telemetry_init();
 
-    LcdDisplay lcd; lcd_init(&lcd);
+    LcdDisplay lcd;
+    lcd_init(&lcd);
+    
     NeuralNet nn; uint32_t train_steps = 0;
     if (!nn_load_weights(&nn, &train_steps)) nn_init(&nn);
 
@@ -74,7 +83,9 @@ int main(void) {
             hal_update_slow_sensors();
             if (get_time_ns() - g_last_pps_ns > PPS_TIMEOUT_NS) g_flow_l_min = 0.0f;
 
-            t_soll = config_get_active_fwe_soll(&g_cfg);
+	    // Aktuelle Werte aus Konfiguration & Wochenprogramm übernehmen
+
+    	    t_soll = config_get_active_fwe_soll(&g_cfg);
             hg1.enabled = g_cfg.hg1_enabled; hg1.slope = g_cfg.hg1_slope; hg1.parallel_shift = g_cfg.hg1_parallel;
             hg1.min_vl_temp = g_cfg.hg1_min_vl; hg1.max_vl_temp = g_cfg.hg1_max_vl; hg1.summer_cutoff_c = g_cfg.hg1_summer_off;
             hg1.pmin = g_cfg.hg1_pmin; hg1.pmax = g_cfg.hg1_pmax; hg1.mixer_gain = g_cfg.hg1_mixer_gain;
@@ -82,6 +93,8 @@ int main(void) {
             hg2.enabled = g_cfg.hg2_enabled; hg2.slope = g_cfg.hg2_slope; hg2.parallel_shift = g_cfg.hg2_parallel;
             hg2.min_vl_temp = g_cfg.hg2_min_vl; hg2.max_vl_temp = g_cfg.hg2_max_vl; hg2.summer_cutoff_c = g_cfg.hg2_summer_off;
             hg2.pmin = g_cfg.hg2_pmin; hg2.pmax = g_cfg.hg2_pmax; hg2.mixer_gain = g_cfg.hg2_mixer_gain;
+
+            // A) Frischwasserstation
 
             float flow = g_flow_l_min, t_ein = hal_get_temp(SENS_FWE_EIN), t_aus = hal_get_temp(SENS_FWE_AUS);
             float dt_aus = t_aus - t_aus_prev; t_aus_prev = t_aus;
@@ -113,6 +126,9 @@ int main(void) {
                 memcpy(past->inputs, in, sizeof(in)); memcpy(past->hidden_out, nn.hidden_out, sizeof(nn.hidden_out));
                 past->final_out = nn_out; past->valid = true; h_idx = (h_idx + 1) % DEADTIME_STEPS;
             }
+
+            // B) Heizkreise, Wärmequellen & Solar
+
             hal_set_ssr_duty(SSR_PUMP_FW, fws_pwm);
 
             bool excess = (solar.excess_active || wq.wq1_excess);
@@ -123,10 +139,15 @@ int main(void) {
             wq_update_1s(&wq, &g_cfg, hal_get_temp(SENS_WQ1_VL), hal_get_temp(SENS_SP_KO), hal_get_temp(SENS_SP_R1), hal_get_temp(SENS_SP_R2), t_soll, max_hg);
             solar_update_1s(&solar, &g_cfg, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SOL_VL), hal_get_temp(SENS_SP_R2), hal_get_temp(SENS_SP_KO));
 
+            // C) LCD-Update
+
             lcd_tick_1s(&lcd, &g_cfg);
             lcd_update_system(&lcd, &g_cfg, t_soll, t_ein, t_aus, hal_get_temp(SENS_FWE_ZIRK), flow, fws_pwm, zirk_on, train_steps,
                 &solar, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SP_KO), hal_get_temp(SENS_SP_R2),
                 &hg1, &hg2, hal_get_temp(SENS_AUSSEN), &wq, hal_get_temp(SENS_WQ1_VL));
+
+            // D) Web- & CSV-Telemetrie
+
             telemetry_update_1s(&g_cfg, t_soll, t_ein, t_aus, hal_get_temp(SENS_FWE_ZIRK), flow, fws_pwm, zirk_on, train_steps,
                 &solar, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SOL_VL), hal_get_temp(SENS_SP_KO), hal_get_temp(SENS_SP_KU),
                 hal_get_temp(SENS_SP_R1), hal_get_temp(SENS_SP_R2), &hg1, hal_get_temp(SENS_HG1_VL), hal_get_temp(SENS_HG1_RL),
@@ -136,6 +157,7 @@ int main(void) {
         usleep(LOOP_PERIOD_US);
     }
 
+    printf("\n[SYSTEM] Beende Steuerung sicher...\n");
     pthread_join(t_ssr, NULL);
     pthread_cancel(t_pps); pthread_join(t_pps, NULL);
     if (learned) nn_save_weights(&nn, train_steps);
