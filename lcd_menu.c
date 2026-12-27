@@ -1,17 +1,18 @@
 #include "fws_control.h"
+#include "hal_odroid.h"
 #include <stdio.h>
 
 /* Datentypen und Struktur für alle editierbaren Parameter im LCD-Servicemenü */
-typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_MAN, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
-typedef struct { const char *label; MenuItemType type; void *ptr; float min_v, max_v, step; } MenuItem;
+typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_MAN, ITEM_SENSOR, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
+typedef struct { const char *label; MenuItemType type; void *ptr; float min_v, max_v, step; SensorId sensor_id; } MenuItem;
 
 /* Baut die flache Menüstruktur mit allen Anlagenparametern, Handbetrieb-Kanälen und Zeitprogrammen auf */
 static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     int n = 0;
-    #define ADD_F(l,p,mn,mx,st) if(n<max) items[n++]=(MenuItem){l,ITEM_FLOAT,p,mn,mx,st}
-    #define ADD_B(l,p)          if(n<max) items[n++]=(MenuItem){l,ITEM_BOOL,p,0,1,1}
-    #define ADD_U(l,p,mn,mx,st) if(n<max) items[n++]=(MenuItem){l,ITEM_U16,p,mn,mx,st}
-    #define ADD_M(l,p)          if(n<max) items[n++]=(MenuItem){l,ITEM_MAN,p,0,2,1}
+    #define ADD_F(l,p,mn,mx,st) if(n<max) items[n++]=(MenuItem){l,ITEM_FLOAT,p,mn,mx,st,SENS_COUNT}
+    #define ADD_B(l,p)          if(n<max) items[n++]=(MenuItem){l,ITEM_BOOL,p,0,1,1,SENS_COUNT}
+    #define ADD_U(l,p,mn,mx,st) if(n<max) items[n++]=(MenuItem){l,ITEM_U16,p,mn,mx,st,SENS_COUNT}
+    #define ADD_M(l,p)          if(n<max) items[n++]=(MenuItem){l,ITEM_MAN,p,0,2,1,SENS_COUNT}
 
     // 1. Heizkurven & Kennlinien (Scan S. 9-10, 27)
     ADD_B("HG1 Freigabe", &cfg->hg1_enabled); ADD_F("HG1 Steigung", &cfg->hg1_slope, 0.1f, 3.0f, 0.1f);
@@ -34,11 +35,20 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     ADD_F("HV Pmin (%)", &cfg->wq1_pmin, 0.2f, 1.0f, 0.05f); ADD_F("HV Ueber-Ein", &cfg->wq1_excess_on, 75.0f, 92.0f, 1.0f);
     ADD_U("HV Sperre (min)", &cfg->wq1_lock_min, 0, 120, 5); ADD_B("WQ2 (WP) Frei", &cfg->wq2_enabled);
 
-    // 3. Fühler-Korrektur (Scan S. 4)
-    ADD_F("TF01 WQ1-VL Korr", &cfg->sensor_corr[3], -10.0f, 10.0f, 0.5f);
-    ADD_F("TF06 FWE-Ein Korr", &cfg->sensor_corr[0], -10.0f, 10.0f, 0.5f);
-    ADD_F("TF07 FWE-Aus Korr", &cfg->sensor_corr[1], -10.0f, 10.0f, 0.5f);
-    ADD_F("TF09 Koll Korr", &cfg->sensor_corr[12], -10.0f, 10.0f, 0.5f);
+    // 3. Fühler-Korrektur fuer alle 18 Temperatursensoren
+    static const char *sensor_names[SENS_COUNT] = {
+        "TF06 FWE-Ein", "TF07 FWE-Aus", "T-FWE-Zirk",
+        "TF01 WQ1-VL", "TF01 WQ1-RL", "TF02 WQ2-VL", "TF02 WQ2-RL",
+        "TF HG1-VL", "TF HG1-RL", "TF HG2-VL", "TF HG2-RL",
+        "TF Aussentemp", "TF09 Koll", "TF10 SOL-VL",
+        "TF16 SP-KO", "TF17 SP-KU", "TF18 SP-R1", "TF19 SP-R2"
+    };
+    for (int i = 0; i < SENS_COUNT; i++) {
+        if (n < max) items[n++] = (MenuItem){
+            sensor_names[i], ITEM_SENSOR, &cfg->sensor_corr[i],
+            -10.0f, 10.0f, 0.5f, (SensorId)i
+        };
+    }
 
     // 4. Handbetrieb Ausgänge (Scan S. 5-6)
     static const char *onames[OUT_COUNT] = {
@@ -54,9 +64,9 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
         "HG1 WT Z1","HG1 WT Z2","HG1 WT Z3","HG1 WT Z4","HG1 WT Z5","HG1 WE Z1","HG1 WE Z2","HG1 WE Z3","HG1 WE Z4","HG1 WE Z5",
         "HG2 WT Z1","HG2 WT Z2","HG2 WT Z3","HG2 WT Z4","HG2 WT Z5","HG2 WE Z1","HG2 WE Z2","HG2 WE Z3","HG2 WE Z4","HG2 WE Z5"
     };
-    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[d*5+s],ITEM_SLOT_FWE,&cfg->sched_fwe[d][s],30.0f,60.0f,0.5f};
-    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[10+d*5+s],ITEM_SLOT_HG,&cfg->sched_hg1[d][s],-15.0f,10.0f,0.5f};
-    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[20+d*5+s],ITEM_SLOT_HG,&cfg->sched_hg2[d][s],-15.0f,10.0f,0.5f};
+    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[d*5+s],ITEM_SLOT_FWE,&cfg->sched_fwe[d][s],30.0f,60.0f,0.5f,SENS_COUNT};
+    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[10+d*5+s],ITEM_SLOT_HG,&cfg->sched_hg1[d][s],-15.0f,10.0f,0.5f,SENS_COUNT};
+    for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[20+d*5+s],ITEM_SLOT_HG,&cfg->sched_hg2[d][s],-15.0f,10.0f,0.5f,SENS_COUNT};
     return n;
 }
 
@@ -66,7 +76,11 @@ void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char 
     MenuItem *it = &items[lcd->menu_idx];
     snprintf(l1, 32, ">%-19.19s", it->label);
     char ed = lcd->edit_stage ? '*' : ' ';
-    if (it->type == ITEM_FLOAT) snprintf(l2, 32, " %c %6.2f           ", ed, *(float*)it->ptr);
+    if (it->type == ITEM_SENSOR) {
+        float corrected_temp = hal_get_temp(it->sensor_id);
+        snprintf(l2, 32, " %c Corr %+5.1f I:%4.1fC ", ed, *(float*)it->ptr, corrected_temp);
+    }
+    else if (it->type == ITEM_FLOAT) snprintf(l2, 32, " %c %6.2f           ", ed, *(float*)it->ptr);
     else if (it->type == ITEM_BOOL) snprintf(l2, 32, " %c %-4s             ", ed, *(bool*)it->ptr ? "EIN" : "AUS");
     else if (it->type == ITEM_U16) snprintf(l2, 32, " %c %5u            ", ed, *(uint16_t*)it->ptr);
     else if (it->type == ITEM_MAN) {
@@ -106,7 +120,7 @@ bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
     } else {
         if (dir != 0) {
             if (it->type != ITEM_MAN) lcd->config_dirty = true;
-            if (it->type == ITEM_FLOAT) {
+            if (it->type == ITEM_FLOAT || it->type == ITEM_SENSOR) {
                 float *v = (float*)it->ptr; *v += dir * it->step;
                 if (*v < it->min_v) *v = it->min_v;
                 if (*v > it->max_v) *v = it->max_v;
