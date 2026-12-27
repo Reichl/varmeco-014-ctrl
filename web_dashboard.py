@@ -17,6 +17,12 @@ HTML_PAGE = """<!DOCTYPE html>
   .row { display: flex; justify-content: space-between; margin: 5px 0; font-size: 0.9rem; }
   .val { font-weight: bold; font-variant-numeric: tabular-nums; }
   .on { color: #3fb950; } .off { color: #8b949e; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid #30363d; text-align: left; }
+  th { color: #8b949e; font-weight: 600; }
+  td:last-child, th:last-child { text-align: right; }
+  .tables { grid-column: 1 / -1; }
   .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.85rem; margin-bottom: 8px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
   canvas { width: 100%; height: 260px; background: #0d1117; border-radius: 6px; display: block; }
@@ -72,6 +78,7 @@ function drawChart(rows) {
 async function refresh() {
   try {
     const d = await (await fetch('/api/status')).json();
+    const temperatures = d.temperatures ?? [], outputs = d.outputs ?? [];
     const b = v => v ? '<span class="val on">EIN</span>' : '<span class="val off">AUS</span>';
     document.getElementById('app').innerHTML = `
       <div class="card"><h2>Frischwasser & Zirkulation</h2>
@@ -93,6 +100,24 @@ async function refresh() {
         <div class="row"><span>Holzvergaser:</span>${b(d.wq.wq1_on)}</div>
         <div class="row"><span>HV-VL / Pumpe:</span><span class="val">${d.wq.wq1_vl} &deg;C (${d.wq.wq1_pwm}%)</span></div>
         <div class="row"><span>W&auml;rmepumpe:</span>${b(d.wq.wq2_req)}</div>
+      </div>
+      <div class="card tables"><h2>Alle Temperaturen</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Sensor</th><th>Korrektur</th><th>Aktuell</th></tr></thead>
+          <tbody>${temperatures.length ? temperatures.map(t => `<tr><td>${t.name}</td><td>${t.correction > 0 ? '+' : ''}${t.correction.toFixed(1)} K</td><td>${t.valid ? `${t.value.toFixed(1)} &deg;C` : '<span class="off">Kein Signal</span>'}</td></tr>`).join('') : '<tr><td colspan="3">Noch keine Live-Sensordaten</td></tr>'}</tbody>
+        </table></div>
+      </div>
+      <div class="card tables"><h2>Alle Ausg&auml;nge</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Ausgang</th><th>Modus</th><th>Zustand</th></tr></thead>
+          <tbody>${outputs.length ? outputs.map(o => {
+            const mode = ['Automatik', 'Hand AUS', 'Hand EIN'][o.mode] ?? 'Unbekannt';
+            const state = o.kind === 'pump'
+              ? `${o.value}% (${o.value > 0 ? 'EIN' : 'AUS'})`
+              : (o.value ? 'EIN' : 'AUS');
+            return `<tr><td>${o.name}</td><td>${mode}</td><td>${state}</td></tr>`;
+          }).join('') : '<tr><td colspan="3">Noch keine Live-Ausgangsdaten</td></tr>'}</tbody>
+        </table></div>
       </div>`;
   } catch(e) {}
 }

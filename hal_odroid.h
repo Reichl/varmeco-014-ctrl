@@ -38,6 +38,8 @@ bool     hal_init_all(void);
 void     hal_cleanup_all(void);
 void     hal_set_ssr_duty(SsrChannel ch, float duty);
 float    hal_get_temp(SensorId id);
+bool     hal_get_temp_valid(SensorId id);
+float    hal_get_output_value(uint8_t output_id);
 void     hal_update_fast_sensors(void);
 void     hal_update_slow_sensors(void);
 

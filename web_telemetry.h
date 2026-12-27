@@ -7,6 +7,7 @@
 #include "solar.h"
 #include "heating.h"
 #include "heat_sources.h"
+#include "hal_odroid.h"
 
 /* Dateipfade für Live-JSON im RAM (/run) und dauerhafte Tages-CSV-Logs (/var/log) */
 #define JSON_STATUS_FILE "/run/varmeco_status.json"
@@ -23,6 +24,9 @@ void telemetry_update_1s(const SystemConfig *cfg,
                          const HeatingCircuit *hg1, float t_hg1_vl, float t_hg1_rl,
                          const HeatingCircuit *hg2, float t_hg2_vl, float t_hg2_rl,
                          float t_aussen,
-                         const HeatSourceController *wq, float t_wq1_vl, float t_wq1_rl);
+                         const HeatSourceController *wq, float t_wq1_vl, float t_wq1_rl,
+                         const float temperatures[SENS_COUNT],
+                         const bool temperature_valid[SENS_COUNT],
+                         const float outputs[OUT_COUNT]);
 
 #endif // WEB_TELEMETRY_H
