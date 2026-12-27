@@ -27,6 +27,7 @@ static unsigned int s_off_hg1_up = 0, s_off_hg1_dn = 0, s_off_hg2_up = 0, s_off_
 
 /* Aktuelle Soll-Tastverhältnisse (0.0 - 1.0) und I2C-Mutex für thread-sichere Buszugriffe */
 static volatile float s_ssr_duty[SSR_COUNT] = {0};
+static volatile float s_digital_outputs[OUT_COUNT] = {0};
 static pthread_mutex_t s_i2c_mutex = PTHREAD_MUTEX_INITIALIZER;
 static int s_input_fd = -1;
 
@@ -37,6 +38,11 @@ static const OutputChannel s_ssr_map[SSR_COUNT] = {
 };
 static const bool s_ssr_is_pump[SSR_COUNT] = {
     true, true, true, true, true, true, false, true, false, true
+};
+static const SsrChannel s_output_ssr_map[OUT_COUNT] = {
+    SSR_PUMP_FW, SSR_COUNT, SSR_SOL_KOL_P, SSR_SOL_HK_P, SSR_COUNT,
+    SSR_HG1_P, SSR_COUNT, SSR_COUNT, SSR_HG2_P, SSR_COUNT, SSR_COUNT,
+    SSR_WQ1_P, SSR_WQ1_FG_V, SSR_COUNT, SSR_WQ2_P, SSR_WQ2_FG_V, SSR_WQ2_RLA_P
 };
 
 /* Überschreibt den Automatik-Ausgangswert, falls der Kanal auf Hand EIN/AUS steht */
@@ -69,10 +75,42 @@ static void set_exp3(unsigned int off, bool on) {
 
 /* Hardware-Schnittstellen für Pumpen, Ventile, Heizkreismischer und Wärmequellen */
 void hal_set_ssr_duty(SsrChannel ch, float duty) { if (ch < SSR_COUNT) s_ssr_duty[ch] = duty; }
-void hw_set_pump_zr(bool on) { set_exp1(s_off_zr, apply_man_bool(OUT_PUMP_ZR, on)); }
+float hal_get_output_value(uint8_t output_id) {
+    if (output_id >= OUT_COUNT) return -1.0f;
+    SsrChannel ch = s_output_ssr_map[output_id];
+    if (ch == SSR_COUNT) {
+        bool on = apply_man_bool((OutputChannel)output_id, s_digital_outputs[output_id] > 0.5f);
+        if (output_id == OUT_HG1_MI_UP || output_id == OUT_HG1_MI_DN ||
+            output_id == OUT_HG2_MI_UP || output_id == OUT_HG2_MI_DN) {
+            uint8_t other_id = output_id == OUT_HG1_MI_UP ? OUT_HG1_MI_DN :
+                               output_id == OUT_HG1_MI_DN ? OUT_HG1_MI_UP :
+                               output_id == OUT_HG2_MI_UP ? OUT_HG2_MI_DN : OUT_HG2_MI_UP;
+            bool other_on = apply_man_bool((OutputChannel)other_id, s_digital_outputs[other_id] > 0.5f);
+            if (on && other_on) on = false;
+        }
+        return on ? 1.0f : 0.0f;
+    }
+
+    float value = apply_man_duty((OutputChannel)output_id, s_ssr_duty[ch]);
+    if (s_ssr_is_pump[ch]) {
+        if (value > 0.01f && value < 0.15f) value = 0.15f;
+        return value;
+    }
+    return apply_man_bool((OutputChannel)output_id, value > 0.01f) ? 1.0f : 0.0f;
+}
+
+void hw_set_pump_zr(bool on) {
+    bool state = apply_man_bool(OUT_PUMP_ZR, on);
+    set_exp1(s_off_zr, state);
+    s_digital_outputs[OUT_PUMP_ZR] = on;
+}
 void hw_set_sol_kol_pwm(float d) { hal_set_ssr_duty(SSR_SOL_KOL_P, d); }
 void hw_set_sol_hk_pwm(float d)  { hal_set_ssr_duty(SSR_SOL_HK_P, d); }
-void hw_set_sol_fg_valve(bool on){ set_exp3(s_off_sol_fg, apply_man_bool(OUT_SOL_FG_V, on)); }
+void hw_set_sol_fg_valve(bool on) {
+    bool state = apply_man_bool(OUT_SOL_FG_V, on);
+    set_exp3(s_off_sol_fg, state);
+    s_digital_outputs[OUT_SOL_FG_V] = on;
+}
 void hw_set_hg_pump_pwm(int id, float d) { hal_set_ssr_duty(id == 1 ? SSR_HG1_P : SSR_HG2_P, d); }
 
 /* Steuert den 3-Punkt-Mischer (dir: >0 AUF, <0 ZU, 0 STOP) mit gegenseitiger Hardware-Verriegelung */
@@ -84,6 +122,8 @@ void hw_set_hg_mixer(int id, int dir) {
     if (u && d) { u = false; d = false; } // Verriegelung: niemals UP und DN gleichzeitig
     set_exp3((id == 1) ? s_off_hg1_up : s_off_hg2_up, u);
     set_exp3((id == 1) ? s_off_hg1_dn : s_off_hg2_dn, d);
+    s_digital_outputs[ch_up] = dir > 0;
+    s_digital_outputs[ch_dn] = dir < 0;
 }
 
 void hw_set_wq1_outputs(float rla, float p, bool fg, bool af) {
@@ -91,7 +131,9 @@ void hw_set_wq1_outputs(float rla, float p, bool fg, bool af) {
 }
 void hw_set_wq2_outputs(float rla, float p, bool fg, bool af) {
     hal_set_ssr_duty(SSR_WQ2_RLA_P, rla); hal_set_ssr_duty(SSR_WQ2_P, p); hal_set_ssr_duty(SSR_WQ2_FG_V, fg ? 1.0f : 0.0f);
-    set_exp3(s_off_wq2_af, apply_man_bool(OUT_WQ2_AF, af));
+    bool state = apply_man_bool(OUT_WQ2_AF, af);
+    set_exp3(s_off_wq2_af, state);
+    s_digital_outputs[OUT_WQ2_AF] = af;
 }
 
 /* Konfiguriert eine Gruppe von GPIO-Pins als Active-Low-Ausgänge (passend für Optokoppler/SSR-Stufen) */

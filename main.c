@@ -165,11 +165,20 @@ int main(void) {
 
             // D) Web- & CSV-Telemetrie
 
+            float temperatures[SENS_COUNT];
+            bool temperature_valid[SENS_COUNT];
+            float outputs[OUT_COUNT];
+            for (int i = 0; i < SENS_COUNT; i++) {
+                temperatures[i] = hal_get_temp((SensorId)i);
+                temperature_valid[i] = hal_get_temp_valid((SensorId)i);
+            }
+            for (int i = 0; i < OUT_COUNT; i++) outputs[i] = hal_get_output_value((uint8_t)i);
+
             telemetry_update_1s(&g_cfg, t_soll, t_ein, t_aus, hal_get_temp(SENS_FWE_ZIRK), flow, fws_pwm, zirk_on, train_steps,
                 &solar, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SOL_VL), hal_get_temp(SENS_SP_KO), hal_get_temp(SENS_SP_KU),
                 hal_get_temp(SENS_SP_R1), hal_get_temp(SENS_SP_R2), &hg1, hal_get_temp(SENS_HG1_VL), hal_get_temp(SENS_HG1_RL),
                 &hg2, hal_get_temp(SENS_HG2_VL), hal_get_temp(SENS_HG2_RL), hal_get_temp(SENS_AUSSEN),
-                &wq, hal_get_temp(SENS_WQ1_VL), hal_get_temp(SENS_WQ1_RL));
+                &wq, hal_get_temp(SENS_WQ1_VL), hal_get_temp(SENS_WQ1_RL), temperatures, temperature_valid, outputs);
         }
         usleep(LOOP_PERIOD_US);
     }

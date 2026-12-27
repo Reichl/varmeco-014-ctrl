@@ -25,6 +25,7 @@ void hal_cleanup_gpio(void);
 
 static int   s_tz_fds[SENS_COUNT];
 static float s_temps[SENS_COUNT];
+static bool  s_temp_valid[SENS_COUNT];
 
 /* Zuordnung der Sensor-IDs (0..17) zu den Kernel-Thermal-Zone-Namen im Device Tree */
 static const char* s_tz_names[SENS_COUNT] = {
@@ -80,6 +81,7 @@ static void read_sensor_idx(int idx, float alpha) {
 	float val = (atof(buf) / 1000.0f) + g_cfg.sensor_corr[idx]; // Korrekturwert (z.B. TF01 = -1.5K)
         if (val > -50.0f && val < 200.0f) {
             s_temps[idx] = (1.0f - alpha) * s_temps[idx] + alpha * val;
+	    s_temp_valid[idx] = true;
         }
     }
 }
@@ -116,6 +118,11 @@ void hal_update_slow_sensors(void) {
 /* Gibt die zuletzt gefilterte Temperatur in °C zurück (-127.0 °C bei ungültiger Sensor-ID) */
 float hal_get_temp(SensorId id) {
     return (id < SENS_COUNT) ? s_temps[id] : -127.0f;
+}
+
+/* Meldet, ob für den Sensor seit dem Start mindestens ein plausibler Messwert gelesen wurde */
+bool hal_get_temp_valid(SensorId id) {
+    return (id < SENS_COUNT) && s_temp_valid[id];
 }
 
 /* Hintergrund-Thread zur Volumenstrommessung (L/min) aus Zeitabständen der /dev/pps0-Impulse */

@@ -18,8 +18,28 @@ void telemetry_update_1s(const SystemConfig *cfg,
                          const HeatingCircuit *hg1, float t_hg1_vl, float t_hg1_rl,
                          const HeatingCircuit *hg2, float t_hg2_vl, float t_hg2_rl,
                          float t_aussen,
-                         const HeatSourceController *wq, float t_wq1_vl, float t_wq1_rl) {
-    (void)cfg;
+                         const HeatSourceController *wq, float t_wq1_vl, float t_wq1_rl,
+                         const float temperatures[SENS_COUNT],
+                         const bool temperature_valid[SENS_COUNT],
+                         const float outputs[OUT_COUNT]) {
+    static const char *sensor_names[SENS_COUNT] = {
+        "FWE Eintritt", "FWE Austritt", "FWE Zirkulation",
+        "WQ1 Vorlauf", "WQ1 Ruecklauf", "WQ2 Vorlauf", "WQ2 Ruecklauf",
+        "Heizkreis 1 Vorlauf", "Heizkreis 1 Ruecklauf", "Heizkreis 2 Vorlauf", "Heizkreis 2 Ruecklauf",
+        "Aussentemperatur", "Solarkollektor", "Solar Vorlauf",
+        "Puffer oben", "Puffer unten", "Puffer R1", "Puffer R2"
+    };
+    static const char *output_names[OUT_COUNT] = {
+        "Frischwasserpumpe", "Zirkulationspumpe", "Solarkollektorpumpe", "Solar-Heizkreispumpe",
+        "Solar-Freigabeventil", "Heizkreis 1 Pumpe", "Heizkreis 1 Mischer auf", "Heizkreis 1 Mischer zu",
+        "Heizkreis 2 Pumpe", "Heizkreis 2 Mischer auf", "Heizkreis 2 Mischer zu",
+        "WQ1 Pumpe", "WQ1 Freigabeventil", "WQ2 Anforderung (AF)", "WQ2 Pumpe",
+        "WQ2 Freigabeventil", "WQ2 Ruecklaufpumpe"
+    };
+    static const bool output_is_pump[OUT_COUNT] = {
+        true, false, true, true, false, true, false, false, true,
+        false, false, true, false, false, true, false, true
+    };
     time_t now = time(NULL);
     struct tm tm_now;
     localtime_r(&now, &tm_now);
@@ -36,8 +56,8 @@ void telemetry_update_1s(const SystemConfig *cfg,
             "  \"hg1\": {\"on\": %d, \"soll\": %.1f, \"vl\": %.1f, \"rl\": %.1f, \"pwm\": %.0f, \"mix\": %d},\n"
             "  \"hg2\": {\"on\": %d, \"soll\": %.1f, \"vl\": %.1f, \"rl\": %.1f, \"pwm\": %.0f, \"mix\": %d},\n"
             "  \"aussen\": %.1f,\n"
-            "  \"wq\": {\"wq1_on\": %d, \"wq1_vl\": %.1f, \"wq1_rl\": %.1f, \"wq1_pwm\": %.0f, \"wq2_req\": %d, \"lock_s\": %u}\n"
-            "}\n",
+            "  \"wq\": {\"wq1_on\": %d, \"wq1_vl\": %.1f, \"wq1_rl\": %.1f, \"wq1_pwm\": %.0f, \"wq2_req\": %d, \"lock_s\": %u},\n"
+            "  \"temperatures\": [",
             (long)now,
             t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f, zirk_on, nn_steps,
             t_koll, t_sol_vl, sol->kol_pwm * 100.0f, sol->hk_pwm * 100.0f, sol->fg_valve_on,
@@ -46,6 +66,22 @@ void telemetry_update_1s(const SystemConfig *cfg,
             hg2->active, hg2->target_vl, t_hg2_vl, t_hg2_rl, hg2->pump_pwm * 100.0f, hg2->mixer_dir,
             t_aussen,
             wq->wq1_active, t_wq1_vl, t_wq1_rl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request, wq->wq1_lock_timer_s
+        );
+        for (int i = 0; i < SENS_COUNT; i++) {
+            fprintf(fp, "%s{\"name\":\"%s\",\"value\":%.1f,\"correction\":%.1f,\"valid\":%s}",
+                    i ? "," : "", sensor_names[i], temperatures[i], cfg->sensor_corr[i],
+                    temperature_valid[i] ? "true" : "false");
+        }
+        fprintf(fp, "],\n  \"outputs\": [");
+        for (int i = 0; i < OUT_COUNT; i++) {
+            fprintf(fp, "%s{\"name\":\"%s\",\"kind\":\"%s\",\"value\":%.0f,\"mode\":%u}",
+                    i ? "," : "", output_names[i], output_is_pump[i] ? "pump" : "switch",
+                    output_is_pump[i] ? outputs[i] * 100.0f : outputs[i],
+                    (unsigned)cfg->manual_mode[i]);
+        }
+        fprintf(fp,
+            "]\n"
+            "}\n"
         );
         fclose(fp);
         rename(JSON_STATUS_TMP, JSON_STATUS_FILE);
