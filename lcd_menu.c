@@ -54,7 +54,8 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     static const char *onames[OUT_COUNT] = {
         "Hand: PUMP_FW","Hand: PUMP_ZR","Hand: SOL-KOL-P","Hand: SOL-HK-P","Hand: SOL-FG-V",
         "Hand: HG1-P","Hand: HG1-MI-UP","Hand: HG1-MI-DN","Hand: HG2-P","Hand: HG2-MI-UP",
-        "Hand: HG2-MI-DN","Hand: WQ1-P","Hand: WQ1-FG-V","Hand: WQ2-AF"
+        "Hand: HG2-MI-DN","Hand: WQ1-P","Hand: WQ1-FG-V","Hand: WQ2-AF",
+        "Hand: WQ2-P","Hand: WQ2-FG-V","Hand: WQ2-RLA-P"
     };
     for (int i = 0; i < OUT_COUNT; i++) ADD_M(onames[i], &cfg->manual_mode[i]);
 
