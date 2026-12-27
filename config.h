@@ -7,7 +7,7 @@
 /* Speicherpfade und Magic-Number zur Versionsprüfung der binären Konfigurationsdatei */
 #define CONFIG_FILE      "/var/lib/varmeco_ctrl/system_config.bin"
 #define CONFIG_TMP_FILE  "/var/lib/varmeco_ctrl/system_config.tmp"
-#define CONFIG_MAGIC     0x564D4333 // "VMC3" (neue Version mit Sandler-Service-Daten)
+#define CONFIG_MAGIC     0x564D4334 // "VMC4" (manuelle WQ2-Ausgänge)
 
 /* Konstanten für das Wochenprogramm (5 Schaltzeitpunkte pro Tag) */
 #define SCHEDULE_SLOTS   5
@@ -36,6 +36,9 @@ typedef enum {
     OUT_WQ1_P,
     OUT_WQ1_FG_V,
     OUT_WQ2_AF,
+    OUT_WQ2_P,
+    OUT_WQ2_FG_V,
+    OUT_WQ2_RLA_P,
     OUT_COUNT
 } OutputChannel;
 

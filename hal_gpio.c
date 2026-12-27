@@ -30,13 +30,16 @@ static volatile float s_ssr_duty[SSR_COUNT] = {0};
 static pthread_mutex_t s_i2c_mutex = PTHREAD_MUTEX_INITIALIZER;
 static int s_input_fd = -1;
 
-/* Verknüpfung der PWM-Kanäle mit den Handbetrieb-Kanälen aus der Systemkonfiguration */
+/* Verknüpfung der SSR-Ausgänge mit ihren Handbetrieb-Kanälen */
 static const OutputChannel s_ssr_map[SSR_COUNT] = {
     OUT_PUMP_FW, OUT_SOL_KOL_P, OUT_SOL_HK_P, OUT_HG1_P, OUT_HG2_P,
-    OUT_WQ1_P, OUT_WQ1_FG_V, OUT_COUNT, OUT_COUNT, OUT_COUNT
+    OUT_WQ1_P, OUT_WQ1_FG_V, OUT_WQ2_P, OUT_WQ2_FG_V, OUT_WQ2_RLA_P
+};
+static const bool s_ssr_is_pump[SSR_COUNT] = {
+    true, true, true, true, true, true, false, true, false, true
 };
 
-/* Überschreibt den Automatik-PWM-Wert, falls der Kanal im Servicemenü auf Hand EIN/AUS steht */
+/* Überschreibt den Automatik-Ausgangswert, falls der Kanal auf Hand EIN/AUS steht */
 static inline float apply_man_duty(OutputChannel ch, float auto_d) {
     if (ch >= OUT_COUNT || g_cfg.manual_mode[ch] == MAN_AUTO) return auto_d;
     return (g_cfg.manual_mode[ch] == MAN_ON) ? 1.0f : 0.0f;
@@ -166,7 +169,7 @@ uint8_t hw_read_keys(void) {
     return m;
 }
 
-/* Echtzeit-Thread für 1-Hz-Wellenpaketsteuerung (50 Zeitschlitze à 20 ms = 1 Vollwelle bei 50 Hz Netzfrequenz) */
+/* Wellenpaketsteuerung für Pumpen; Ventile werden je 20-ms-Schritt nur EIN oder AUS geschaltet */
 void* ssr_pwm_thread(void* arg) {
     (void)arg;
     enum gpiod_line_value last_vals[SSR_COUNT];
@@ -180,8 +183,14 @@ void* ssr_pwm_thread(void* arg) {
 
             for (int ch = 0; ch < SSR_COUNT; ch++) {
                 float d = apply_man_duty(s_ssr_map[ch], s_ssr_duty[ch]);
-                if (d > 0.01f && d < 0.15f) d = 0.15f; /* Mindestdrehzahl-Schutz (15 %) gegen Festlaufen der Pumpen */
-                new_vals[ch] = (d > 0.01f && thr < d) ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE;
+                bool on;
+                if (s_ssr_is_pump[ch]) {
+                    if (d > 0.01f && d < 0.15f) d = 0.15f; /* Mindestdrehzahl-Schutz gegen Festlaufen */
+                    on = d > 0.01f && thr < d;
+                } else {
+                    on = apply_man_bool(s_ssr_map[ch], s_ssr_duty[ch] > 0.01f);
+                }
+                new_vals[ch] = on ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE;
                 if (new_vals[ch] != last_vals[ch]) changed = true;
             }
 
