@@ -3,8 +3,9 @@
 #include <stdio.h>
 
 /* Datentypen und Struktur für alle editierbaren Parameter im LCD-Servicemenü */
-typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_MAN, ITEM_SENSOR, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
+typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_MAN, ITEM_SENSOR, ITEM_TIME, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
 typedef struct { const char *label; MenuItemType type; void *ptr; float min_v, max_v, step; SensorId sensor_id; } MenuItem;
+#define MENU_ITEMS_MAX 112
 
 /* Baut die flache Menüstruktur mit allen Anlagenparametern, Handbetrieb-Kanälen und Zeitprogrammen auf */
 static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
@@ -33,6 +34,8 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     ADD_F("Solar Pmin (%)", &cfg->sol_pmin, 0.1f, 1.0f, 0.05f); ADD_F("Solar Ueber-Ein", &cfg->sol_excess_on, 75.0f, 105.0f, 1.0f);
     ADD_F("HV BTemp-Min", &cfg->wq1_btemp_min, 45.0f, 75.0f, 1.0f); ADD_F("HV Hysterese", &cfg->wq1_hyst, 2.0f, 15.0f, 1.0f);
     ADD_F("HV Pmin (%)", &cfg->wq1_pmin, 0.2f, 1.0f, 0.05f); ADD_F("HV Ueber-Ein", &cfg->wq1_excess_on, 75.0f, 92.0f, 1.0f);
+    ADD_F("WQ1 min T-KU", &cfg->wq1_min_ku, 10.0f, 85.0f, 1.0f);
+    ADD_F("WQ1 min T-R1", &cfg->wq1_min_r1, 10.0f, 85.0f, 1.0f);
     ADD_U("HV Sperre (min)", &cfg->wq1_lock_min, 0, 120, 5); ADD_B("WQ2 (WP) Frei", &cfg->wq2_enabled);
 
     // 3. Fühler-Korrektur fuer alle 18 Temperatursensoren
@@ -54,7 +57,7 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     static const char *onames[OUT_COUNT] = {
         "Hand: PUMP_FW","Hand: PUMP_ZR","Hand: SOL-KOL-P","Hand: SOL-HK-P","Hand: SOL-FG-V",
         "Hand: HG1-P","Hand: HG1-MI-UP","Hand: HG1-MI-DN","Hand: HG2-P","Hand: HG2-MI-UP",
-        "Hand: HG2-MI-DN","Hand: WQ1-P","Hand: WQ1-FG-V","Hand: WQ2-AF",
+        "Hand: HG2-MI-DN","Hand: WQ1-P","Hand: WQ1-FG-V","Hand: WQ1-AF","Hand: WQ2-AF",
         "Hand: WQ2-P","Hand: WQ2-FG-V","Hand: WQ2-RLA-P"
     };
     for (int i = 0; i < OUT_COUNT; i++) ADD_M(onames[i], &cfg->manual_mode[i]);
@@ -68,12 +71,20 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[d*5+s],ITEM_SLOT_FWE,&cfg->sched_fwe[d][s],30.0f,60.0f,0.5f,SENS_COUNT};
     for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[10+d*5+s],ITEM_SLOT_HG,&cfg->sched_hg1[d][s],-15.0f,10.0f,0.5f,SENS_COUNT};
     for (int d=0;d<2;d++) for (int s=0;s<5;s++) if(n<max) items[n++]=(MenuItem){snames[20+d*5+s],ITEM_SLOT_HG,&cfg->sched_hg2[d][s],-15.0f,10.0f,0.5f,SENS_COUNT};
+    static const char *wq1_time_names[2][2] = {
+        {"WQ1 WT Ein", "WQ1 WT Aus"},
+        {"WQ1 WE Ein", "WQ1 WE Aus"}
+    };
+    for (int d = 0; d < 2; d++) {
+        if (n < max) items[n++] = (MenuItem){wq1_time_names[d][0], ITEM_TIME, &cfg->sched_wq1[d].on, 0, 0, 0, SENS_COUNT};
+        if (n < max) items[n++] = (MenuItem){wq1_time_names[d][1], ITEM_TIME, &cfg->sched_wq1[d].off, 0, 0, 0, SENS_COUNT};
+    }
     return n;
 }
 
 /* Formatiert den aktuell gewählten Menüpunkt und dessen Wert (inkl. Bearbeitungs-Sternchen '*') für das 2x20-LCD */
 void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char *l1, char *l2) {
-    MenuItem items[96]; build_menu((SystemConfig*)cfg, items, 96);
+    MenuItem items[MENU_ITEMS_MAX]; build_menu((SystemConfig*)cfg, items, MENU_ITEMS_MAX);
     MenuItem *it = &items[lcd->menu_idx];
     snprintf(l1, 32, ">%-19.19s", it->label);
     char ed = lcd->edit_stage ? '*' : ' ';
@@ -84,6 +95,10 @@ void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char 
     else if (it->type == ITEM_FLOAT) snprintf(l2, 32, " %c %6.2f           ", ed, *(float*)it->ptr);
     else if (it->type == ITEM_BOOL) snprintf(l2, 32, " %c %-4s             ", ed, *(bool*)it->ptr ? "EIN" : "AUS");
     else if (it->type == ITEM_U16) snprintf(l2, 32, " %c %5u            ", ed, *(uint16_t*)it->ptr);
+    else if (it->type == ITEM_TIME) {
+        ScheduleTime *t = (ScheduleTime*)it->ptr;
+        snprintf(l2, 32, " %c %02u:%02u             ", ed, (unsigned)t->hour, (unsigned)t->minute);
+    }
     else if (it->type == ITEM_MAN) {
         const char *mstr[3] = {"AUTO", "AUS ", "EIN "};
         snprintf(l2, 32, " %c %-4s             ", ed, mstr[(*(uint8_t*)it->ptr) % 3]);
@@ -101,7 +116,7 @@ void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char 
 bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
     if (pressed == 0) return false;
     lcd_set_backlight(lcd, true);
-    MenuItem items[96]; int total = build_menu(cfg, items, 96);
+    MenuItem items[MENU_ITEMS_MAX]; int total = build_menu(cfg, items, MENU_ITEMS_MAX);
 
     /* 1. Status-Ansicht: zwischen den 5 Info-Seiten blättern oder per ENTER ins Setup wechseln */
     if (!lcd->in_setup) {
@@ -132,6 +147,15 @@ bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
                 if (v < (int)it->min_v) v = (int)it->min_v;
                 if (v > (int)it->max_v) v = (int)it->max_v;
                 *(uint16_t*)it->ptr = (uint16_t)v;
+            } else if (it->type == ITEM_TIME) {
+                ScheduleTime *t = (ScheduleTime*)it->ptr;
+                int minutes = (t->hour < 24 && t->minute < 60)
+                    ? t->hour * 60 + t->minute + dir * 15
+                    : dir > 0 ? 15 : 23 * 60 + 45;
+                if (minutes < 0) minutes = 23 * 60 + 45;
+                if (minutes >= 24 * 60) minutes = 0;
+                t->hour = (uint8_t)(minutes / 60);
+                t->minute = (uint8_t)(minutes % 60);
             } else {
                 TimeSlot *ts = (TimeSlot*)it->ptr;
                 if (lcd->edit_stage == 1) {
@@ -151,7 +175,8 @@ bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
             }
         }
         if (pressed & BTN_ENTER) {
-            if ((it->type == ITEM_SLOT_FWE || it->type == ITEM_SLOT_HG) && lcd->edit_stage == 1 && ((TimeSlot*)it->ptr)->hour < 24) lcd->edit_stage = 2;
+            if (it->type == ITEM_TIME && lcd->edit_stage == 1) lcd->edit_stage = 0;
+            else if ((it->type == ITEM_SLOT_FWE || it->type == ITEM_SLOT_HG) && lcd->edit_stage == 1 && ((TimeSlot*)it->ptr)->hour < 24) lcd->edit_stage = 2;
             else lcd->edit_stage = 0;
         }
         if (pressed & BTN_ESC) lcd->edit_stage = 0;
