@@ -81,6 +81,10 @@ async function refresh() {
     const temperatures = d.temperatures ?? [], outputs = d.outputs ?? [];
     const b = v => v ? '<span class="val on">EIN</span>' : '<span class="val off">AUS</span>';
     document.getElementById('app').innerHTML = `
+      <div class="card"><h2>Systemzeit</h2>
+        <div class="row"><span>Datum:</span><span class="val">${d.clock?.valid ? d.clock.date : 'Nicht verf&uuml;gbar'}</span></div>
+        <div class="row"><span>Uhrzeit:</span><span class="val">${d.clock?.valid ? d.clock.time : '--:--:--'}</span></div>
+      </div>
       <div class="card"><h2>Frischwasser & Zirkulation</h2>
         <div class="row"><span>WW Ist / Soll:</span><span class="val">${d.fws.aus} / ${d.fws.soll} &deg;C</span></div>
         <div class="row"><span>Puffer Eintritt:</span><span class="val">${d.fws.ein} &deg;C</span></div>

@@ -1,9 +1,10 @@
 #include "fws_control.h"
 #include "hal_odroid.h"
+#include "clock_control.h"
 #include <stdio.h>
 
 /* Datentypen und Struktur für alle editierbaren Parameter im LCD-Servicemenü */
-typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_MAN, ITEM_SENSOR, ITEM_TIME, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
+typedef enum { ITEM_FLOAT, ITEM_BOOL, ITEM_U16, ITEM_MAN, ITEM_SENSOR, ITEM_TIME, ITEM_CLOCK_FIELD, ITEM_SLOT_FWE, ITEM_SLOT_HG } MenuItemType;
 typedef struct { const char *label; MenuItemType type; void *ptr; float min_v, max_v, step; SensorId sensor_id; } MenuItem;
 #define MENU_ITEMS_MAX 112
 
@@ -79,6 +80,14 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
         if (n < max) items[n++] = (MenuItem){wq1_time_names[d][0], ITEM_TIME, &cfg->sched_wq1[d].on, 0, 0, 0, SENS_COUNT};
         if (n < max) items[n++] = (MenuItem){wq1_time_names[d][1], ITEM_TIME, &cfg->sched_wq1[d].off, 0, 0, 0, SENS_COUNT};
     }
+    static const char *clock_field_names[] = {
+        "Uhr Jahr", "Uhr Monat", "Uhr Tag", "Uhr Stunde", "Uhr Minute"
+    };
+    for (int field = CLOCK_FIELD_YEAR; field <= CLOCK_FIELD_MINUTE; field++) {
+        if (n < max) items[n++] = (MenuItem){
+            clock_field_names[field], ITEM_CLOCK_FIELD, NULL, (float)field, 0, 0, SENS_COUNT
+        };
+    }
     return n;
 }
 
@@ -98,6 +107,20 @@ void lcd_format_setup_line(const LcdDisplay *lcd, const SystemConfig *cfg, char 
     else if (it->type == ITEM_TIME) {
         ScheduleTime *t = (ScheduleTime*)it->ptr;
         snprintf(l2, 32, " %c %02u:%02u             ", ed, (unsigned)t->hour, (unsigned)t->minute);
+    }
+    else if (it->type == ITEM_CLOCK_FIELD) {
+        struct tm now;
+        if (!clock_get_local_time(&now)) {
+            snprintf(l2, 32, " Uhrzeit nicht lesbar ");
+        } else {
+            switch ((ClockField)(int)it->min_v) {
+                case CLOCK_FIELD_YEAR: snprintf(l2, 32, " %c %04d              ", ed, now.tm_year + 1900); break;
+                case CLOCK_FIELD_MONTH: snprintf(l2, 32, " %c %02d                ", ed, now.tm_mon + 1); break;
+                case CLOCK_FIELD_DAY: snprintf(l2, 32, " %c %02d                ", ed, now.tm_mday); break;
+                case CLOCK_FIELD_HOUR: snprintf(l2, 32, " %c %02d                ", ed, now.tm_hour); break;
+                case CLOCK_FIELD_MINUTE: snprintf(l2, 32, " %c %02d                ", ed, now.tm_min); break;
+            }
+        }
     }
     else if (it->type == ITEM_MAN) {
         const char *mstr[3] = {"AUTO", "AUS ", "EIN "};
@@ -120,9 +143,9 @@ bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
 
     /* 1. Status-Ansicht: zwischen den 5 Info-Seiten blättern oder per ENTER ins Setup wechseln */
     if (!lcd->in_setup) {
-        if (pressed & BTN_DOWN) lcd->status_page = (lcd->status_page + 1) % 5;
-        if (pressed & BTN_UP)   lcd->status_page = (lcd->status_page + 4) % 5;
-        if (pressed & BTN_ENTER) { lcd->in_setup = true; lcd->edit_stage = 0; }
+        if (pressed & BTN_DOWN) lcd->status_page = (lcd->status_page + 1) % 6;
+        if (pressed & BTN_UP)   lcd->status_page = (lcd->status_page + 5) % 6;
+        if (pressed & BTN_ENTER) { lcd->in_setup = true; lcd->edit_stage = 0; lcd->clock_set_error = false; }
         if (pressed & BTN_ESC)  lcd->status_page = 0;
         return true;
     }
@@ -132,11 +155,17 @@ bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
     if (lcd->edit_stage == 0) {
         if (dir != 0) lcd->menu_idx = (lcd->menu_idx + dir + total) % total;
         if (pressed & BTN_ENTER) lcd->edit_stage = 1;
-        if (pressed & BTN_ESC) { if (lcd->config_dirty) { config_save(cfg); lcd->config_dirty = false; } lcd->in_setup = false; }
+        if (pressed & BTN_ESC) {
+            if (lcd->config_dirty) { config_save(cfg); lcd->config_dirty = false; }
+            lcd->in_setup = false;
+            lcd->clock_set_error = false;
+        }
     } else {
         if (dir != 0) {
-            if (it->type != ITEM_MAN) lcd->config_dirty = true;
-            if (it->type == ITEM_FLOAT || it->type == ITEM_SENSOR) {
+            if (it->type != ITEM_MAN && it->type != ITEM_CLOCK_FIELD) lcd->config_dirty = true;
+            if (it->type == ITEM_CLOCK_FIELD) {
+                lcd->clock_set_error = !clock_adjust_system_time((ClockField)(int)it->min_v, dir);
+            } else if (it->type == ITEM_FLOAT || it->type == ITEM_SENSOR) {
                 float *v = (float*)it->ptr; *v += dir * it->step;
                 if (*v < it->min_v) *v = it->min_v;
                 if (*v > it->max_v) *v = it->max_v;

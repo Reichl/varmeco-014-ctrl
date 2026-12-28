@@ -112,6 +112,7 @@ typedef struct {
     int menu_idx;
     int edit_stage;
     bool config_dirty;
+    bool clock_set_error;
     bool backlight_on;
     uint32_t bl_timer_s;
     char last_screen[41];

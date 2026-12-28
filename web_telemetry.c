@@ -41,8 +41,16 @@ void telemetry_update_1s(const SystemConfig *cfg,
         false, false, true, false, false, false, true, false, true
     };
     time_t now = time(NULL);
-    struct tm tm_now;
-    localtime_r(&now, &tm_now);
+    struct tm tm_now = {0};
+    bool local_time_valid = localtime_r(&now, &tm_now) != NULL;
+    char date_text[16] = "--.--.----";
+    char time_text[16] = "--:--:--";
+    if (local_time_valid) {
+        strftime(date_text, sizeof(date_text), "%d.%m.%Y", &tm_now);
+        strftime(time_text, sizeof(time_text), "%H:%M:%S", &tm_now);
+    } else {
+        tm_now.tm_wday = 1;
+    }
     int wq1_profile = (tm_now.tm_wday == 0 || tm_now.tm_wday == 6) ? 1 : 0;
     const TimeWindow *wq1_window = &cfg->sched_wq1[wq1_profile];
 
@@ -52,6 +60,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
         fprintf(fp,
             "{\n"
             "  \"ts\": %ld,\n"
+            "  \"clock\": {\"valid\": %s, \"date\": \"%s\", \"time\": \"%s\"},\n"
             "  \"fws\": {\"soll\": %.1f, \"ein\": %.1f, \"aus\": %.1f, \"zirk\": %.1f, \"flow\": %.1f, \"pwm\": %.0f, \"zirk_on\": %d, \"nn_steps\": %u},\n"
             "  \"solar\": {\"koll\": %.1f, \"vl\": %.1f, \"kol_pwm\": %.0f, \"hk_pwm\": %.0f, \"fg_v\": %d},\n"
             "  \"speicher\": {\"ko\": %.1f, \"ku\": %.1f, \"r1\": %.1f, \"r2\": %.1f},\n"
@@ -62,6 +71,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
             "  \"wq1_af_settings\": {\"t_min_ku\": %.1f, \"t_min_r1\": %.1f, \"profile\": \"%s\", \"on\": \"%02u:%02u\", \"off\": \"%02u:%02u\"},\n"
             "  \"temperatures\": [",
             (long)now,
+            local_time_valid ? "true" : "false", date_text, time_text,
             t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f, zirk_on, nn_steps,
             t_koll, t_sol_vl, sol->kol_pwm * 100.0f, sol->hk_pwm * 100.0f, sol->fg_valve_on,
             t_sp_ko, t_sp_ku, t_sp_r1, t_sp_r2,

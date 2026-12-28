@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <string.h>
+#include "clock_control.h"
 
 #define LCD_DEVICE_PATH  "/dev/lcd"
 #define LCD_BL_TIMEOUT_S 60
@@ -68,8 +69,9 @@ void lcd_update_system(LcdDisplay *lcd, const SystemConfig *cfg, float t_soll, f
     char l1[32], l2[32];
     if (lcd->in_setup) {
         lcd_format_setup_line(lcd, cfg, l1, l2);
+        if (lcd->clock_set_error) snprintf(l2, sizeof(l2), " Zeit setzen FEHLER");
     } else {
-        /* 5 Statusseiten: 0=Warmwasser, 1=Zirkulation, 2=Solar/Puffer, 3=Heizkreise, 4=Wärmequellen & NN */
+        /* 6 Statusseiten: Warmwasser, Zirkulation, Solar, Heizkreise, Wärmequellen und Uhr */
         switch (lcd->status_page) {
             case 0: snprintf(l1, sizeof(l1), "WW:%4.1f/%4.1fC %4.1fL", t_aus, t_soll, flow);
                     snprintf(l2, sizeof(l2), "Puf:%2.0fC PWM:%3.0f%% Z:%d", t_ein, fws_pwm * 100.0f, zirk_on); break;
@@ -81,6 +83,19 @@ void lcd_update_system(LcdDisplay *lcd, const SystemConfig *cfg, float t_soll, f
                     snprintf(l2, sizeof(l2), "Aussen:%5.1f C      ", t_aus_luft); break;
             case 4: snprintf(l1, sizeof(l1), "HV:%3.0fC %-4s NN:%4u", t_wq1_vl, wq->wq1_active ? "EIN" : "AUS", nn_steps);
                     snprintf(l2, sizeof(l2), "WP:%-4s Sperre:%3um ", wq->wq2_request ? "EIN" : "AUS", wq->wq1_lock_timer_s / 60); break;
+            case 5: {
+                struct tm now;
+                if (clock_get_local_time(&now)) {
+                    snprintf(l1, sizeof(l1), "Datum: ");
+                    strftime(l1 + 7, sizeof(l1) - 7, "%d.%m.%Y", &now);
+                    snprintf(l2, sizeof(l2), "Uhrzeit: ");
+                    strftime(l2 + 9, sizeof(l2) - 9, "%H:%M:%S", &now);
+                } else {
+                    snprintf(l1, sizeof(l1), "Systemzeit nicht verf.");
+                    snprintf(l2, sizeof(l2), "                    ");
+                }
+                break;
+            }
         }
     }
 
