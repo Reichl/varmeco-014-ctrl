@@ -1,5 +1,6 @@
 #include "heat_sources.h"
 #include <string.h>
+#include <time.h>
 
 static inline float clampf(float v, float mn, float mx) { return v < mn ? mn : (v > mx ? mx : v); }
 
@@ -12,8 +13,16 @@ void wq_init(HeatSourceController *wq) {
 
 /* Regelt im 1-Sekunden-Takt die Pufferbeladung durch Holzvergaser (WQ1) und Wärmepumpe (WQ2) */
 void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
-                  float t_wq1_vl, float t_sp_ko, float t_sp_r1, float t_sp_r2,
+                  float t_wq1_vl, float t_sp_ko, float t_sp_ku, bool t_sp_ku_valid,
+                  float t_sp_r1, bool t_sp_r1_valid, float t_sp_r2,
                   float t_ww_soll, float max_hg_vl_soll) {
+    time_t now = time(NULL);
+    struct tm local_now;
+    wq->wq1_af = localtime_r(&now, &local_now) &&
+                 wq1_af_should_request(cfg, (local_now.tm_wday + 6) % 7,
+                                       local_now.tm_hour * 60 + local_now.tm_min,
+                                       t_sp_ku, t_sp_ku_valid, t_sp_r1, t_sp_r1_valid);
+
     /* 1. Fühler-Plausibilitätsprüfung für den Holzvergaser (WQ1) */
     if (t_wq1_vl < WQ_SENS_MIN_C || t_wq1_vl > WQ1_SENS_MAX_C) {
         wq->wq1_active = wq->wq1_fg_valve = wq->wq1_excess = false;
@@ -52,7 +61,7 @@ void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
             if (wq->wq1_lock_timer_s > 0) wq->wq1_lock_timer_s--;
         }
     }
-    hw_set_wq1_outputs(0.0f, wq->wq1_pump_pwm, wq->wq1_fg_valve, false);
+    hw_set_wq1_outputs(0.0f, wq->wq1_pump_pwm, wq->wq1_fg_valve, wq->wq1_af);
 
     /* 2. Backup-Wärmequelle (WQ2 / Wärmepumpe): gesperrt, solange WQ1 aktiv oder Sperrzeit läuft */
     if (!cfg->wq2_enabled || wq->wq1_active || wq->wq1_lock_timer_s > 0) {
@@ -70,6 +79,15 @@ void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
         wq->wq2_fg_valve = wq->wq2_request;
         wq->wq2_pump_pwm = wq->wq2_request ? WQ2_PUMP_DUTY : 0.0f;
     }
+
     hw_set_wq2_outputs(0.0f, wq->wq2_pump_pwm, wq->wq2_fg_valve, wq->wq2_request);
     wq->any_wq_active = (wq->wq1_fg_valve || wq->wq2_request);
+}
+
+bool wq1_af_should_request(const SystemConfig *cfg, int weekday, int minute_of_day,
+                           float t_sp_ku, bool t_sp_ku_valid,
+                           float t_sp_r1, bool t_sp_r1_valid) {
+    if (!config_wq1_window_active(cfg, weekday, minute_of_day)) return false;
+    return (t_sp_ku_valid && t_sp_ku < cfg->wq1_min_ku) ||
+           (t_sp_r1_valid && t_sp_r1 < cfg->wq1_min_r1);
 }

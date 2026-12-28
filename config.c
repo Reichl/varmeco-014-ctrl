@@ -66,6 +66,12 @@ void config_set_defaults(SystemConfig *cfg) {
     cfg->wq1_excess_on      = DEF_WQ1_EXCESS_ON_C;
     cfg->wq1_excess_off     = DEF_WQ1_EXCESS_OFF_C;
     cfg->wq1_lock_min       = DEF_WQ1_LOCK_MIN;
+    cfg->wq1_min_ku         = DEF_WQ1_MIN_KU_C;
+    cfg->wq1_min_r1         = DEF_WQ1_MIN_R1_C;
+    for (int d = 0; d < 2; d++) {
+        cfg->sched_wq1[d].on  = (ScheduleTime){5, 0};
+        cfg->sched_wq1[d].off = (ScheduleTime){21, 0};
+    }
     cfg->wq2_enabled        = false;
     cfg->wq2_has_rla        = false;
 
@@ -148,3 +154,30 @@ static float eval_schedule(const TimeSlot slots[2][SCHEDULE_SLOTS], float fallba
 float config_get_active_fwe_soll(const SystemConfig *cfg) { return eval_schedule(cfg->sched_fwe, cfg->fwe_t_soll_default); }
 /* Gibt die aktuell gültige Heizkurven-Parallelverschiebung (K) oder HG_SLOT_OFF für HG1/HG2 zurück */
 float config_get_active_hg_shift(const SystemConfig *cfg, int hg_id) { return eval_schedule(hg_id == 1 ? cfg->sched_hg1 : cfg->sched_hg2, 0.0f); }
+
+static int schedule_minutes(ScheduleTime t) {
+    if (t.hour >= 24 || t.minute >= 60) return -1;
+    return t.hour * 60 + t.minute;
+}
+
+static int wq1_profile_for_weekday(int weekday) {
+    return weekday >= 5 ? 1 : 0;
+}
+
+bool config_wq1_window_active(const SystemConfig *cfg, int weekday, int minute_of_day) {
+    if (weekday < 0 || weekday > 6 || minute_of_day < 0 || minute_of_day >= 24 * 60) return false;
+
+    const TimeWindow *today = &cfg->sched_wq1[wq1_profile_for_weekday(weekday)];
+    int on = schedule_minutes(today->on);
+    int off = schedule_minutes(today->off);
+    if (on >= 0 && off >= 0) {
+        if (on < off && minute_of_day >= on && minute_of_day < off) return true;
+        if (on > off && minute_of_day >= on) return true;
+    }
+
+    int yesterday = (weekday + 6) % 7;
+    const TimeWindow *previous = &cfg->sched_wq1[wq1_profile_for_weekday(yesterday)];
+    int previous_on = schedule_minutes(previous->on);
+    int previous_off = schedule_minutes(previous->off);
+    return previous_on > previous_off && minute_of_day < previous_off;
+}

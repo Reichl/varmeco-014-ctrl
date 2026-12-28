@@ -42,7 +42,8 @@ static const bool s_ssr_is_pump[SSR_COUNT] = {
 static const SsrChannel s_output_ssr_map[OUT_COUNT] = {
     SSR_PUMP_FW, SSR_COUNT, SSR_SOL_KOL_P, SSR_SOL_HK_P, SSR_COUNT,
     SSR_HG1_P, SSR_COUNT, SSR_COUNT, SSR_HG2_P, SSR_COUNT, SSR_COUNT,
-    SSR_WQ1_P, SSR_WQ1_FG_V, SSR_COUNT, SSR_WQ2_P, SSR_WQ2_FG_V, SSR_WQ2_RLA_P
+    SSR_WQ1_P, SSR_WQ1_FG_V, SSR_COUNT, SSR_COUNT,
+    SSR_WQ2_P, SSR_WQ2_FG_V, SSR_WQ2_RLA_P
 };
 
 /* Überschreibt den Automatik-Ausgangswert, falls der Kanal auf Hand EIN/AUS steht */
@@ -127,7 +128,12 @@ void hw_set_hg_mixer(int id, int dir) {
 }
 
 void hw_set_wq1_outputs(float rla, float p, bool fg, bool af) {
-    (void)rla; hal_set_ssr_duty(SSR_WQ1_P, p); hal_set_ssr_duty(SSR_WQ1_FG_V, fg ? 1.0f : 0.0f); set_exp3(s_off_wq1_af, af);
+    (void)rla;
+    hal_set_ssr_duty(SSR_WQ1_P, p);
+    hal_set_ssr_duty(SSR_WQ1_FG_V, fg ? 1.0f : 0.0f);
+    bool state = apply_man_bool(OUT_WQ1_AF, af);
+    set_exp3(s_off_wq1_af, state);
+    s_digital_outputs[OUT_WQ1_AF] = af;
 }
 void hw_set_wq2_outputs(float rla, float p, bool fg, bool af) {
     hal_set_ssr_duty(SSR_WQ2_RLA_P, rla); hal_set_ssr_duty(SSR_WQ2_P, p); hal_set_ssr_duty(SSR_WQ2_FG_V, fg ? 1.0f : 0.0f);

@@ -33,16 +33,18 @@ void telemetry_update_1s(const SystemConfig *cfg,
         "Frischwasserpumpe", "Zirkulationspumpe", "Solarkollektorpumpe", "Solar-Heizkreispumpe",
         "Solar-Freigabeventil", "Heizkreis 1 Pumpe", "Heizkreis 1 Mischer auf", "Heizkreis 1 Mischer zu",
         "Heizkreis 2 Pumpe", "Heizkreis 2 Mischer auf", "Heizkreis 2 Mischer zu",
-        "WQ1 Pumpe", "WQ1 Freigabeventil", "WQ2 Anforderung (AF)", "WQ2 Pumpe",
+        "WQ1 Pumpe", "WQ1 Freigabeventil", "WQ1 Anforderung (AF)", "WQ2 Anforderung (AF)", "WQ2 Pumpe",
         "WQ2 Freigabeventil", "WQ2 Ruecklaufpumpe"
     };
     static const bool output_is_pump[OUT_COUNT] = {
         true, false, true, true, false, true, false, false, true,
-        false, false, true, false, false, true, false, true
+        false, false, true, false, false, false, true, false, true
     };
     time_t now = time(NULL);
     struct tm tm_now;
     localtime_r(&now, &tm_now);
+    int wq1_profile = (tm_now.tm_wday == 0 || tm_now.tm_wday == 6) ? 1 : 0;
+    const TimeWindow *wq1_window = &cfg->sched_wq1[wq1_profile];
 
     // 1. Jede Sekunde: Live-JSON im RAM (/run) aktualisieren (0 Flash-Verschleiss!)
     FILE *fp = fopen(JSON_STATUS_TMP, "w");
@@ -56,7 +58,8 @@ void telemetry_update_1s(const SystemConfig *cfg,
             "  \"hg1\": {\"on\": %d, \"soll\": %.1f, \"vl\": %.1f, \"rl\": %.1f, \"pwm\": %.0f, \"mix\": %d},\n"
             "  \"hg2\": {\"on\": %d, \"soll\": %.1f, \"vl\": %.1f, \"rl\": %.1f, \"pwm\": %.0f, \"mix\": %d},\n"
             "  \"aussen\": %.1f,\n"
-            "  \"wq\": {\"wq1_on\": %d, \"wq1_vl\": %.1f, \"wq1_rl\": %.1f, \"wq1_pwm\": %.0f, \"wq2_req\": %d, \"lock_s\": %u},\n"
+            "  \"wq\": {\"wq1_on\": %d, \"wq1_af\": %d, \"wq1_vl\": %.1f, \"wq1_rl\": %.1f, \"wq1_pwm\": %.0f, \"wq2_req\": %d, \"lock_s\": %u},\n"
+            "  \"wq1_af_settings\": {\"t_min_ku\": %.1f, \"t_min_r1\": %.1f, \"profile\": \"%s\", \"on\": \"%02u:%02u\", \"off\": \"%02u:%02u\"},\n"
             "  \"temperatures\": [",
             (long)now,
             t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f, zirk_on, nn_steps,
@@ -65,7 +68,9 @@ void telemetry_update_1s(const SystemConfig *cfg,
             hg1->active, hg1->target_vl, t_hg1_vl, t_hg1_rl, hg1->pump_pwm * 100.0f, hg1->mixer_dir,
             hg2->active, hg2->target_vl, t_hg2_vl, t_hg2_rl, hg2->pump_pwm * 100.0f, hg2->mixer_dir,
             t_aussen,
-            wq->wq1_active, t_wq1_vl, t_wq1_rl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request, wq->wq1_lock_timer_s
+            wq->wq1_active, outputs[OUT_WQ1_AF] > 0.5f, t_wq1_vl, t_wq1_rl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request, wq->wq1_lock_timer_s,
+            cfg->wq1_min_ku, cfg->wq1_min_r1, wq1_profile ? "Wochenende" : "Werktage",
+            wq1_window->on.hour, wq1_window->on.minute, wq1_window->off.hour, wq1_window->off.minute
         );
         for (int i = 0; i < SENS_COUNT; i++) {
             fprintf(fp, "%s{\"name\":\"%s\",\"value\":%.1f,\"correction\":%.1f,\"valid\":%s}",

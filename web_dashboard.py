@@ -99,6 +99,9 @@ async function refresh() {
       <div class="card"><h2>W&auml;rmequellen</h2>
         <div class="row"><span>Holzvergaser:</span>${b(d.wq.wq1_on)}</div>
         <div class="row"><span>HV-VL / Pumpe:</span><span class="val">${d.wq.wq1_vl} &deg;C (${d.wq.wq1_pwm}%)</span></div>
+        <div class="row"><span>WQ1 Anforderung (AF):</span>${b(d.wq.wq1_af)}</div>
+        <div class="row"><span>Mindesttemp. KU / R1:</span><span class="val">${d.wq1_af_settings.t_min_ku} / ${d.wq1_af_settings.t_min_r1} &deg;C</span></div>
+        <div class="row"><span>Zeitfenster ${d.wq1_af_settings.profile}:</span><span class="val">${d.wq1_af_settings.on}–${d.wq1_af_settings.off}</span></div>
         <div class="row"><span>W&auml;rmepumpe:</span>${b(d.wq.wq2_req)}</div>
       </div>
       <div class="card tables"><h2>Alle Temperaturen</h2>

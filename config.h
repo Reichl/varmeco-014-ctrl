@@ -7,7 +7,7 @@
 /* Speicherpfade und Magic-Number zur Versionsprüfung der binären Konfigurationsdatei */
 #define CONFIG_FILE      "/var/lib/varmeco_ctrl/system_config.bin"
 #define CONFIG_TMP_FILE  "/var/lib/varmeco_ctrl/system_config.tmp"
-#define CONFIG_MAGIC     0x564D4334 // "VMC4" (manuelle WQ2-Ausgänge)
+#define CONFIG_MAGIC     0x564D4335 // "VMC5" (WQ1-AF-Zeitfenster und Mindesttemperaturen)
 
 /* Konstanten für das Wochenprogramm (5 Schaltzeitpunkte pro Tag) */
 #define SCHEDULE_SLOTS   5
@@ -35,6 +35,7 @@ typedef enum {
     OUT_HG2_MI_DN,
     OUT_WQ1_P,
     OUT_WQ1_FG_V,
+    OUT_WQ1_AF,
     OUT_WQ2_AF,
     OUT_WQ2_P,
     OUT_WQ2_FG_V,
@@ -48,6 +49,16 @@ typedef struct {
     uint8_t minute;
     float   value;
 } TimeSlot;
+
+typedef struct {
+    uint8_t hour;
+    uint8_t minute;
+} ScheduleTime;
+
+typedef struct {
+    ScheduleTime on;
+    ScheduleTime off;
+} TimeWindow;
 
 /* Zentrale Konfigurationsstruktur der gesamten Heizungs- und Frischwassersteuerung */
 typedef struct {
@@ -100,6 +111,9 @@ typedef struct {
     float    wq1_excess_on;      // Scan: 83.0 °C
     float    wq1_excess_off;     // Scan: 80.0 °C
     uint16_t wq1_lock_min;       // Scan: 60 min Sperrzeit nach Einspeisende
+    float    wq1_min_ku;         // Mindesttemperatur Puffer-Kuppel für WQ1-AF
+    float    wq1_min_r1;         // Mindesttemperatur Puffer-R1 für WQ1-AF
+    TimeWindow sched_wq1[2];     // WQ1-AF-Zeitfenster: Werktage, Wochenende
     bool     wq2_enabled;        // false (aktuell leer)
     bool     wq2_has_rla;
 
@@ -153,6 +167,8 @@ typedef struct {
 #define DEF_WQ1_EXCESS_ON_C      83.0f
 #define DEF_WQ1_EXCESS_OFF_C     80.0f
 #define DEF_WQ1_LOCK_MIN         60
+#define DEF_WQ1_MIN_KU_C         40.0f
+#define DEF_WQ1_MIN_R1_C         40.0f
 
 
 /* Initialisierung sowie absturzsicheres Laden/Speichern der Systemkonfiguration */
@@ -163,5 +179,6 @@ bool  config_save(const SystemConfig *cfg);
 /* Ermittelt den aktuell gültigen Sollwert aus dem Wochenprogramm (Werktag / Wochenende) */
 float config_get_active_fwe_soll(const SystemConfig *cfg);
 float config_get_active_hg_shift(const SystemConfig *cfg, int hg_id);
+bool config_wq1_window_active(const SystemConfig *cfg, int weekday, int minute_of_day);
 
 #endif // CONFIG_H

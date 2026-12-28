@@ -40,7 +40,7 @@
 
 /* Laufzeitzustand von Holzvergaser (WQ1, Vorrang) und Wärmepumpe (WQ2, Backup) */
 typedef struct {
-    bool wq1_active, wq1_fg_valve, wq1_excess;
+    bool wq1_active, wq1_fg_valve, wq1_excess, wq1_af;
     float wq1_pump_pwm;
     uint32_t wq1_lock_timer_s;
 
@@ -55,6 +55,10 @@ void hw_set_wq2_outputs(float rla_pwm, float pump_pwm, bool fg_valve, bool af);
 
 void wq_init(HeatSourceController *wq);
 void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
-                  float t_wq1_vl, float t_sp_ko, float t_sp_r1, float t_sp_r2,
+                  float t_wq1_vl, float t_sp_ko, float t_sp_ku, bool t_sp_ku_valid,
+                  float t_sp_r1, bool t_sp_r1_valid, float t_sp_r2,
                   float t_ww_soll, float max_hg_vl_soll);
+bool wq1_af_should_request(const SystemConfig *cfg, int weekday, int minute_of_day,
+                           float t_sp_ku, bool t_sp_ku_valid,
+                           float t_sp_r1, bool t_sp_r1_valid);
 #endif
