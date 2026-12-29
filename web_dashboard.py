@@ -94,7 +94,7 @@ async function refresh() {
       <div class="card"><h2>Solar & Speicher</h2>
         <div class="row"><span>Koll / SOL-VL:</span><span class="val">${d.solar.koll} / ${d.solar.vl} &deg;C</span></div>
         <div class="row"><span>SP-KO / SP-R2:</span><span class="val">${d.speicher.ko} / ${d.speicher.r2} &deg;C</span></div>
-        <div class="row"><span>Pumpen / Ventil:</span><span class="val">${d.solar.kol_pwm}% / ${d.solar.hk_pwm}%</span></div>
+        <div class="row"><span>Pumpen Pri/Sek:</span><span class="val">${d.solar.kol_pwm}% / ${d.solar.hk_pwm}%</span></div>
       </div>
       <div class="card"><h2>Heizkreise (${d.aussen} &deg;C)</h2>
         <div class="row"><span>HG1 Ist / Soll:</span><span class="val">${d.hg1.vl} / ${d.hg1.soll} &deg;C (${d.hg1.pwm}%)</span></div>
