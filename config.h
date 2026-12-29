@@ -128,9 +128,9 @@ typedef struct {
 } SystemConfig;
 
 // --- WERKSEINSTELLUNGEN (DEFAULTS) ---
-#define DEF_TF01_CORR_K          -1.5f
+#define DEF_TF01_CORR_K          0.0f
 #define DEF_FWE_SOLL_C           45.0f
-#define DEF_FWE_MAX_C            65.0f
+#define DEF_FWE_MAX_C            60.0f
 #define DEF_ZIRK_DIFF_OFF_K      10.0f
 #define DEF_ZIRK_RUN_S           120
 #define DEF_ZIRK_COOLDOWN_S      1800
