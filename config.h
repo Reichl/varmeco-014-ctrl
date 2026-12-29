@@ -40,6 +40,7 @@ typedef enum {
     OUT_WQ2_P,
     OUT_WQ2_FG_V,
     OUT_WQ2_RLA_P,
+    OUT_VENT_FW,    // am Ende, damit die bisherigen Indizes gleich bleiben
     OUT_COUNT
 } OutputChannel;
 

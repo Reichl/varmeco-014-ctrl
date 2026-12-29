@@ -43,7 +43,8 @@ static const SsrChannel s_output_ssr_map[OUT_COUNT] = {
     SSR_PUMP_FW, SSR_COUNT, SSR_SOL_KOL_P, SSR_SOL_HK_P, SSR_COUNT,
     SSR_HG1_P, SSR_COUNT, SSR_COUNT, SSR_HG2_P, SSR_COUNT, SSR_COUNT,
     SSR_WQ1_P, SSR_WQ1_FG_V, SSR_COUNT, SSR_COUNT,
-    SSR_WQ2_P, SSR_WQ2_FG_V, SSR_WQ2_RLA_P
+    SSR_WQ2_P, SSR_WQ2_FG_V, SSR_WQ2_RLA_P,
+    SSR_COUNT /* VENT_FW */
 };
 
 /* Überschreibt den Automatik-Ausgangswert, falls der Kanal auf Hand EIN/AUS steht */
@@ -56,6 +57,29 @@ static inline float apply_man_duty(OutputChannel ch, float auto_d) {
 static inline bool apply_man_bool(OutputChannel ch, bool auto_on) {
     if (ch >= OUT_COUNT || g_cfg.manual_mode[ch] == MAN_AUTO) return auto_on;
     return (g_cfg.manual_mode[ch] == MAN_ON);
+}
+
+/* Pumpe läuft, wenn ihr wirksames Tastverhältnis (Automatik oder Hand) über 1 % liegt */
+static inline bool pump_running(SsrChannel ch) {
+    return apply_man_duty(s_ssr_map[ch], s_ssr_duty[ch]) > 0.01f;
+}
+
+/* Wirksamer Ventilzustand: Bei laufender Pumpe immer EIN (hat Vorrang vor Hand AUS), sonst Automatik/Hand */
+static bool valve_state(OutputChannel ch) {
+    switch (ch) {
+    case OUT_VENT_FW:
+        return pump_running(SSR_PUMP_FW) || apply_man_bool(ch, false);
+    case OUT_SOL_FG_V:
+        return pump_running(SSR_SOL_KOL_P) || pump_running(SSR_SOL_HK_P) ||
+               apply_man_bool(ch, s_digital_outputs[ch] > 0.5f);
+    case OUT_WQ1_FG_V:
+        return pump_running(SSR_WQ1_P) || apply_man_bool(ch, s_ssr_duty[SSR_WQ1_FG_V] > 0.01f);
+    case OUT_WQ2_FG_V:
+        return pump_running(SSR_WQ2_P) || pump_running(SSR_WQ2_RLA_P) ||
+               apply_man_bool(ch, s_ssr_duty[SSR_WQ2_FG_V] > 0.01f);
+    default:
+        return false;
+    }
 }
 
 /* Setzt einen einzelnen Ausgangs-Pin auf Expander 1 (geschützt durch I2C-Mutex) */
@@ -78,6 +102,9 @@ static void set_exp3(unsigned int off, bool on) {
 void hal_set_ssr_duty(SsrChannel ch, float duty) { if (ch < SSR_COUNT) s_ssr_duty[ch] = duty; }
 float hal_get_output_value(uint8_t output_id) {
     if (output_id >= OUT_COUNT) return -1.0f;
+    if (output_id == OUT_VENT_FW || output_id == OUT_SOL_FG_V || output_id == OUT_WQ1_FG_V || output_id == OUT_WQ2_FG_V)
+        return valve_state((OutputChannel)output_id) ? 1.0f : 0.0f;
+
     SsrChannel ch = s_output_ssr_map[output_id];
     if (ch == SSR_COUNT) {
         bool on = apply_man_bool((OutputChannel)output_id, s_digital_outputs[output_id] > 0.5f);
@@ -107,9 +134,8 @@ void hw_set_pump_zr(bool on) {
 }
 void hw_set_sol_kol_pwm(float d) { hal_set_ssr_duty(SSR_SOL_KOL_P, d); }
 void hw_set_sol_hk_pwm(float d)  { hal_set_ssr_duty(SSR_SOL_HK_P, d); }
+/* Merkt nur die Anforderung; geschaltet wird im ssr_pwm_thread zusammen mit der Pumpenkopplung */
 void hw_set_sol_fg_valve(bool on) {
-    bool state = apply_man_bool(OUT_SOL_FG_V, on);
-    set_exp3(s_off_sol_fg, state);
     s_digital_outputs[OUT_SOL_FG_V] = on;
 }
 void hw_set_hg_pump_pwm(int id, float d) { hal_set_ssr_duty(id == 1 ? SSR_HG1_P : SSR_HG2_P, d); }
@@ -217,11 +243,13 @@ uint8_t hw_read_keys(void) {
     return m;
 }
 
-/* Wellenpaketsteuerung für Pumpen; Ventile werden je 20-ms-Schritt nur EIN oder AUS geschaltet */
+/* Wellenpaketsteuerung für Pumpen; Ventile werden je 20-ms-Schritt nur EIN oder AUS geschaltet.
+ * Ventile bleiben während der Pulspausen der Pumpen durchgehend EIN. */
 void* ssr_pwm_thread(void* arg) {
     (void)arg;
     enum gpiod_line_value last_vals[SSR_COUNT];
     for (int i = 0; i < SSR_COUNT; i++) last_vals[i] = GPIOD_LINE_VALUE_INACTIVE;
+    bool last_fw_vent = false, last_sol_vent = false;
 
     while (g_running) {
         for (int w = 0; w < 50 && g_running; w++) {
@@ -236,11 +264,17 @@ void* ssr_pwm_thread(void* arg) {
                     if (d > 0.01f && d < 0.15f) d = 0.15f; /* Mindestdrehzahl-Schutz gegen Festlaufen */
                     on = d > 0.01f && thr < d;
                 } else {
-                    on = apply_man_bool(s_ssr_map[ch], s_ssr_duty[ch] > 0.01f);
+                    on = valve_state(s_ssr_map[ch]);
                 }
                 new_vals[ch] = on ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE;
                 if (new_vals[ch] != last_vals[ch]) changed = true;
             }
+
+            /* Ventile FW und SOL (keine SSR-Kanäle) vor den Pumpen schalten */
+            bool fw_vent = valve_state(OUT_VENT_FW);
+            if (fw_vent != last_fw_vent) { set_exp1(s_off_vent, fw_vent); last_fw_vent = fw_vent; }
+            bool sol_vent = valve_state(OUT_SOL_FG_V);
+            if (sol_vent != last_sol_vent) { set_exp3(s_off_sol_fg, sol_vent); last_sol_vent = sol_vent; }
 
             // Nur auf den I2C-Bus schreiben, wenn sich mindestens 1 Ausgang geaendert hat!
             if (changed && s_req_exp1) {
@@ -259,6 +293,8 @@ void* ssr_pwm_thread(void* arg) {
         gpiod_line_request_set_values_subset(s_req_exp1, SSR_COUNT, s_off_ssr, last_vals);
         pthread_mutex_unlock(&s_i2c_mutex);
     }
+    set_exp1(s_off_vent, false);
+    set_exp3(s_off_sol_fg, false);
     return NULL;
 }
 
