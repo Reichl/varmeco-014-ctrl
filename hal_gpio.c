@@ -128,8 +128,6 @@ float hal_get_output_value(uint8_t output_id) {
 }
 
 void hw_set_pump_zr(bool on) {
-    bool state = apply_man_bool(OUT_PUMP_ZR, on);
-    set_exp1(s_off_zr, state);
     s_digital_outputs[OUT_PUMP_ZR] = on;
 }
 void hw_set_sol_kol_pwm(float d) { hal_set_ssr_duty(SSR_SOL_KOL_P, d); }
@@ -249,7 +247,7 @@ void* ssr_pwm_thread(void* arg) {
     (void)arg;
     enum gpiod_line_value last_vals[SSR_COUNT];
     for (int i = 0; i < SSR_COUNT; i++) last_vals[i] = GPIOD_LINE_VALUE_INACTIVE;
-    bool last_fw_vent = false, last_sol_vent = false;
+    bool last_fw_vent = false, last_sol_vent = false, last_zr = false;
 
     while (g_running) {
         for (int w = 0; w < 50 && g_running; w++) {
@@ -275,6 +273,8 @@ void* ssr_pwm_thread(void* arg) {
             if (fw_vent != last_fw_vent) { set_exp1(s_off_vent, fw_vent); last_fw_vent = fw_vent; }
             bool sol_vent = valve_state(OUT_SOL_FG_V);
             if (sol_vent != last_sol_vent) { set_exp3(s_off_sol_fg, sol_vent); last_sol_vent = sol_vent; }
+            bool zr = apply_man_bool(OUT_PUMP_ZR, s_digital_outputs[OUT_PUMP_ZR] > 0.5f);
+            if (zr != last_zr) { set_exp1(s_off_zr, zr); last_zr = zr; }
 
             // Nur auf den I2C-Bus schreiben, wenn sich mindestens 1 Ausgang geaendert hat!
             if (changed && s_req_exp1) {
@@ -294,6 +294,7 @@ void* ssr_pwm_thread(void* arg) {
         pthread_mutex_unlock(&s_i2c_mutex);
     }
     set_exp1(s_off_vent, false);
+    set_exp1(s_off_zr, false);
     set_exp3(s_off_sol_fg, false);
     return NULL;
 }
