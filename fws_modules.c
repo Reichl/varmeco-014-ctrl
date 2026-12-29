@@ -126,7 +126,7 @@ void zirk_set_pump(ZirkController *zc, bool on) {
 
 /* 10ms-Zustandsmaschine zur Komfort-Zirkulation über kurzes Anzapfen (0,5 s bis 4,0 s) */
 bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
-                      float flow_l_min, float t_fwe_ein, float t_fwe_zirk, float t_soll) {
+                      float flow_l_min, float t_puffer, float t_fwe_zirk, float t_soll) {
     static int sub_tick = 0;
     bool tick_1s = (++sub_tick >= 100);
     if (tick_1s) sub_tick = 0;
@@ -149,9 +149,9 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
                     zc->state_timer_s = cfg->zirk_cooldown_s;
                 }
             } else {
-                if (sensor_temp_ok(t_fwe_zirk) && sensor_temp_ok(t_fwe_ein) &&
+                if (sensor_temp_ok(t_fwe_zirk) && sensor_temp_ok(t_puffer) &&
                     zc->tap_timer_ms >= ZIRK_TAP_MIN_MS && zc->tap_timer_ms <= ZIRK_TAP_MAX_MS &&
-                    t_fwe_zirk < (t_soll - cfg->zirk_stop_hyst_k) && t_fwe_ein > t_soll) {
+                    t_fwe_zirk < (t_soll - cfg->zirk_stop_hyst_k) && t_puffer > t_soll) {
                     zc->t_zirk_start = t_fwe_zirk;
                     zc->state = ZIRK_RUNNING;
                     zc->state_timer_s = cfg->zirk_run_time_s;

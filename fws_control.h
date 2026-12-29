@@ -130,7 +130,7 @@ bool  nn_load_weights(NeuralNet *nn, uint32_t *train_steps);
 /* Funktionen der Zirkulationssteuerung */
 void zirk_init(ZirkController *zc);
 void zirk_set_pump(ZirkController *zc, bool on);
-bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg, float flow_l_min, float t_fwe_ein, float t_fwe_zirk, float t_soll);
+bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg, float flow_l_min, float t_puffer, float t_fwe_zirk, float t_soll);
 
 /* Funktionen für LCD-Anzeige, Hintergrundbeleuchtung und Menüführung */
 void lcd_init(LcdDisplay *lcd);

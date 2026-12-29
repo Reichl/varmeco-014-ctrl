@@ -75,7 +75,7 @@ int main(void) {
     	}
 
         /* Komfort-Zirkulations-Zustandsmaschine (Kurzzapferkennung) im 10-ms-Takt ausführen */
-        bool zirk_on = zirk_update_10ms(&zirk, &g_cfg, g_flow_l_min, hal_get_temp(SENS_FWE_EIN), hal_get_temp(SENS_FWE_ZIRK), t_soll);
+        bool zirk_on = zirk_update_10ms(&zirk, &g_cfg, g_flow_l_min, hal_get_temp(SENS_SP_KU), hal_get_temp(SENS_FWE_ZIRK), t_soll);
 
         /* Alle 50 ms: Bedientasten abfragen und bei Eingabe das LCD sofort aktualisieren */
         if (++tick_50ms >= TICKS_50MS) {
