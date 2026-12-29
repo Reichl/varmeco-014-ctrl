@@ -13,9 +13,8 @@ void solar_init(SolarController *sc) {
 void solar_update_1s(SolarController *sc, const SystemConfig *cfg,
                      float t_koll, float t_sol_vl, float t_sp_r2, float t_sp_ko) {
     /* 1. Plausibilitätsprüfung der Solar- und Speicherfühler */
-    if (t_koll < SOL_KOLL_SENS_MIN_C || t_koll > SOL_KOLL_SENS_MAX_C ||
-        t_sol_vl < SOL_KOLL_SENS_MIN_C || t_sol_vl > SOL_VL_SENS_MAX_C ||
-        t_sp_r2 < SOL_KOLL_SENS_MIN_C || t_sp_r2 > SOL_SP_SENS_MAX_C) {
+    if (!sensor_temp_ok(t_koll) || !sensor_temp_ok(t_sol_vl) ||
+        !sensor_temp_ok(t_sp_r2) || !sensor_temp_ok(t_sp_ko)) {
         sc->kol_pump_on = sc->hk_pump_on = sc->fg_valve_on = sc->excess_active = false;
         sc->kol_pwm = sc->hk_pwm = 0.0f;
         hw_set_sol_kol_pwm(0.0f); hw_set_sol_hk_pwm(0.0f); hw_set_sol_fg_valve(false);

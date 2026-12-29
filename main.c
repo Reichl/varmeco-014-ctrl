@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "fws_control.h"
+#include "sensor_limits.h"
 #include "hal_odroid.h"
 #include "web_telemetry.h"
 #include <stdio.h>
@@ -112,7 +113,12 @@ int main(void) {
             float dt_aus = t_aus - t_aus_prev; t_aus_prev = t_aus;
 
             /* Verbrühschutz bei Überschreiten der Maximaltemperatur */
-            if (t_aus >= g_cfg.fwe_max_temp) fws_pwm = 0.0f;
+            if (!sensor_temp_ok(t_ein) || !sensor_temp_ok(t_aus)) {
+                /* Fühlerfehler: ohne Ein-/Austrittstemperatur keine Regelung (Verbrühschutz) */
+                fws_pwm = 0.0f;
+                for (int i = 0; i < DEADTIME_STEPS; i++) hist[i].valid = false;
+            }
+            else if (t_aus >= g_cfg.fwe_max_temp) fws_pwm = 0.0f;
             else if (flow < FWS_MIN_FLOW_L_MIN && !zirk_on) {
                 /* Ruhezustand ohne Zapfung: Pumpe aus, Totzeit-Historie löschen, gelernte NN-Gewichte sichern */
                 fws_pwm = 0.0f;
@@ -156,7 +162,7 @@ int main(void) {
             wq_update_1s(&wq, &g_cfg, hal_get_temp(SENS_WQ1_VL), hal_get_temp(SENS_SP_KO),
                          hal_get_temp(SENS_SP_KU), hal_get_temp_valid(SENS_SP_KU),
                          hal_get_temp(SENS_SP_R1), hal_get_temp_valid(SENS_SP_R1),
-                         hal_get_temp(SENS_SP_R2), t_soll, max_hg);
+                         hal_get_temp(SENS_SP_R2), t_soll, max_hg, hal_get_temp(SENS_WQ2_VL));
             solar_update_1s(&solar, &g_cfg, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SOL_VL), hal_get_temp(SENS_SP_R2), hal_get_temp(SENS_SP_KO));
 
             // C) LCD-Update
