@@ -127,9 +127,10 @@ void zirk_set_pump(ZirkController *zc, bool on) {
 /* 10ms-Zustandsmaschine zur Komfort-Zirkulation über kurzes Anzapfen (0,5 s bis 4,0 s) */
 bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
                       float flow_l_min, float t_puffer, float t_fwe_zirk, float t_soll) {
-    static int sub_tick = 0;
-    bool tick_1s = (++sub_tick >= 100);
-    if (tick_1s) sub_tick = 0;
+    bool tick_1s = (++zc->sub_tick >= 100);
+    if (tick_1s) {
+        zc->sub_tick = 0;
+    }
 
     bool is_flowing = (flow_l_min > FWS_MIN_FLOW_L_MIN);
 
@@ -152,7 +153,6 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
                 if (sensor_temp_ok(t_fwe_zirk) && sensor_temp_ok(t_puffer) &&
                     zc->tap_timer_ms >= ZIRK_TAP_MIN_MS && zc->tap_timer_ms <= ZIRK_TAP_MAX_MS &&
                     t_fwe_zirk < (t_soll - cfg->zirk_stop_hyst_k) && t_puffer > t_soll) {
-                    zc->t_zirk_start = t_fwe_zirk;
                     zc->state = ZIRK_RUNNING;
                     zc->state_timer_s = cfg->zirk_run_time_s;
                     zirk_set_pump(zc, true);
@@ -162,20 +162,25 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
             }
             break;
 
-        /* Zirkulation aktiv: läuft bis Zieltemperatur erreicht, erneutes Zapfen erkannt oder Laufzeit abgelaufen */
+        /* Zirkulation aktiv: läuft bis Zieltemperatur erreicht oder Laufzeit abgelaufen */
         case ZIRK_RUNNING:
             zirk_set_pump(zc, true);
-            if (is_flowing || !sensor_temp_ok(t_fwe_zirk) ||
-                (t_fwe_zirk >= (t_soll - cfg->zirk_stop_hyst_k)) ||
-                ((t_fwe_zirk - zc->t_zirk_start) >= FWS_NN_MAX_RISE_K)) {
+            if (!sensor_temp_ok(t_fwe_zirk) ||
+                (t_fwe_zirk >= (t_soll - cfg->zirk_stop_hyst_k))) {
                 zirk_set_pump(zc, false);
                 zc->state = ZIRK_COOLDOWN;
                 zc->state_timer_s = cfg->zirk_cooldown_s;
                 break;
             }
             if (tick_1s) {
-                if (zc->state_timer_s > 0) zc->state_timer_s--;
-                else { zirk_set_pump(zc, false); zc->state = ZIRK_COOLDOWN; zc->state_timer_s = cfg->zirk_cooldown_s; }
+                if (zc->state_timer_s > 0) {
+                    zc->state_timer_s--;
+                }
+                if (zc->state_timer_s == 0) {
+                    zirk_set_pump(zc, false);
+                    zc->state = ZIRK_COOLDOWN;
+                    zc->state_timer_s = cfg->zirk_cooldown_s;
+                }
             }
             break;
 
@@ -183,8 +188,12 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
         case ZIRK_COOLDOWN:
             zirk_set_pump(zc, false);
             if (tick_1s) {
-                if (zc->state_timer_s > 0) zc->state_timer_s--;
-                else zc->state = ZIRK_IDLE;
+                if (zc->state_timer_s > 0) {
+                    zc->state_timer_s--;
+                }
+                if (zc->state_timer_s == 0) {
+                    zc->state = ZIRK_IDLE;
+                }
             }
             break;
     }

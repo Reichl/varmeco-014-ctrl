@@ -98,8 +98,8 @@ typedef enum { ZIRK_IDLE, ZIRK_TAP_DETECT, ZIRK_RUNNING, ZIRK_COOLDOWN } ZirkSta
 typedef struct {
     ZirkState state;
     uint32_t tap_timer_ms, state_timer_s;
-    float t_zirk_start;
     bool pump_on;
+    uint8_t sub_tick;
 } ZirkController;
 
 /* Laufzeitzustand des 2x20-Zeichen HD44780 LCD-Displays und der Menü-Navigation */
