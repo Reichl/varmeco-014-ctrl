@@ -1,0 +1,14 @@
+[Unit]
+Description=Varmeco 014-2 MQTT-Export
+After=network-online.target varmeco.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/varmeco-mqtt.conf
+ExecStart=/usr/bin/python3 /usr/local/bin/varmeco_mqtt.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
