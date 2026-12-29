@@ -1,14 +1,12 @@
 #ifndef HEATING_H
 #define HEATING_H
 
+#include "sensor_limits.h"
+#define HG_AUSSEN_ERSATZ_C     -15.0f  // Ersatzwert bei defektem oder zu kaltem Außenfühler (Frostschutz)
 #include <stdint.h>
 #include <stdbool.h>
 
 // Regel- und Plausibilitaetskonstanten Heizkreise
-#define HG_AUSSEN_MIN_C         -45.0f
-#define HG_AUSSEN_MAX_C         60.0f
-#define HG_VL_SENS_MIN_C        -25.0f
-#define HG_VL_SENS_MAX_C        100.0f
 #define HG_SUMMER_HYST_K        1.0f
 #define HG_MIXER_CLOSE_TIME_S   120
 #define HG_HEATING_CURVE_BASE_C 20.0f   // Varmeco Referenzpunkt 20°C

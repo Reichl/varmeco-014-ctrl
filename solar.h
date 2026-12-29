@@ -1,15 +1,12 @@
 #ifndef SOLAR_H
 #define SOLAR_H
 
+#include "sensor_limits.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
 
 // Kennlinien- und Plausibilitaetskonstanten Solar
-#define SOL_KOLL_SENS_MIN_C     -25.0f
-#define SOL_KOLL_SENS_MAX_C     180.0f
-#define SOL_VL_SENS_MAX_C       110.0f
-#define SOL_SP_SENS_MAX_C       100.0f
 #define SOL_KOL_PUMP_DUTY       1.00f   // Kollektorpumpe fest auf 100%
 #define SOL_RAMP_DIFF_START_K   6.0f    // Ab 6.0 K Diff -> Pmin (20%)
 #define SOL_RAMP_DIFF_END_K     12.0f   // Ab 12.0 K Diff -> Pmax (100%)

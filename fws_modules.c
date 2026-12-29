@@ -1,4 +1,5 @@
 #include "fws_control.h"
+#include "sensor_limits.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -148,7 +149,8 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
                     zc->state_timer_s = cfg->zirk_cooldown_s;
                 }
             } else {
-                if (zc->tap_timer_ms >= ZIRK_TAP_MIN_MS && zc->tap_timer_ms <= ZIRK_TAP_MAX_MS &&
+                if (sensor_temp_ok(t_fwe_zirk) && sensor_temp_ok(t_fwe_ein) &&
+                    zc->tap_timer_ms >= ZIRK_TAP_MIN_MS && zc->tap_timer_ms <= ZIRK_TAP_MAX_MS &&
                     t_fwe_zirk < (t_soll - cfg->zirk_stop_hyst_k) && t_fwe_ein > t_soll) {
                     zc->t_zirk_start = t_fwe_zirk;
                     zc->state = ZIRK_RUNNING;
@@ -163,7 +165,7 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
         /* Zirkulation aktiv: läuft bis Zieltemperatur erreicht, erneutes Zapfen erkannt oder Laufzeit abgelaufen */
         case ZIRK_RUNNING:
             zirk_set_pump(zc, true);
-            if (is_flowing ||
+            if (is_flowing || !sensor_temp_ok(t_fwe_zirk) ||
                 (t_fwe_zirk >= (t_soll - cfg->zirk_stop_hyst_k)) ||
                 ((t_fwe_zirk - zc->t_zirk_start) >= FWS_NN_MAX_RISE_K)) {
                 zirk_set_pump(zc, false);

@@ -5,6 +5,7 @@
 #include "heating.h"
 #include "heat_sources.h"
 #include "config.h"
+#include "sensor_limits.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -78,11 +79,17 @@ static void read_sensor_idx(int idx, float alpha) {
     if (len > 0) {
         buf[len] = '\0';
 
-	float val = (atof(buf) / 1000.0f) + g_cfg.sensor_corr[idx]; // Korrekturwert (z.B. TF01 = -1.5K)
-        if (val > -50.0f && val < 200.0f) {
-            s_temps[idx] = (1.0f - alpha) * s_temps[idx] + alpha * val;
-	    s_temp_valid[idx] = true;
+        float raw = atof(buf) / 1000.0f;
+        if (!sensor_temp_ok(raw)) {
+            /* Fühlerfehler: Rohwert ungefiltert und ohne Korrektur übernehmen, damit er außerhalb der Grenzen bleibt */
+            s_temps[idx] = raw;
+            s_temp_valid[idx] = false;
+            return;
         }
+        float val = raw + g_cfg.sensor_corr[idx]; // Korrekturwert (z.B. TF01 = -1.5K)
+        if (!sensor_temp_ok(s_temps[idx])) alpha = 1.0f; // nach einem Fehler nicht vom Fehlerwert aus filtern
+        s_temps[idx] = (1.0f - alpha) * s_temps[idx] + alpha * val;
+        s_temp_valid[idx] = true;
     }
 }
 
@@ -120,7 +127,7 @@ float hal_get_temp(SensorId id) {
     return (id < SENS_COUNT) ? s_temps[id] : -127.0f;
 }
 
-/* Meldet, ob für den Sensor seit dem Start mindestens ein plausibler Messwert gelesen wurde */
+/* Meldet, ob der zuletzt gelesene Messwert gültig ist (kein Kabelbruch/Kurzschluss) */
 bool hal_get_temp_valid(SensorId id) {
     return (id < SENS_COUNT) && s_temp_valid[id];
 }

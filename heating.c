@@ -15,9 +15,9 @@ void heating_init(HeatingCircuit *hc, int id) {
 /* Regelt im 1-Sekunden-Takt Sommerabschaltung, Heizkurve, Pumpendrehzahl und 3-Punkt-Mischer */
 void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_rl,
                        float shift_k, bool heat_excess) {
-    /* 1. Fühler-Plausibilitätsprüfung: bei Fühlerbruch/-kurzschluss Heizkreis sicher abschalten */
-    if (t_aussen < HG_AUSSEN_MIN_C || t_aussen > HG_AUSSEN_MAX_C ||
-        t_vl < HG_VL_SENS_MIN_C || t_vl > HG_VL_SENS_MAX_C) {
+    /* 1. Fühler-Plausibilitätsprüfung: Außenfühler durch Ersatzwert ersetzen, ohne Vorlauffühler abschalten */
+    if (!sensor_temp_ok(t_aussen)) t_aussen = HG_AUSSEN_ERSATZ_C;
+    if (!sensor_temp_ok(t_vl)) {
         hc->active = false; hc->pump_pwm = 0.0f; hc->mixer_dir = 0;
         hw_set_hg_pump_pwm(hc->id, 0.0f); hw_set_hg_mixer(hc->id, 0);
         return;
@@ -50,7 +50,7 @@ void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_r
     }
 
     /* 5. Spreizungsabhängige Pumpendrehzahlregelung (zwischen Pmin bei 3 K und Pmax bei 10 K Spreizung) */
-    float spread = (t_rl > HG_VL_SENS_MIN_C && t_rl < HG_VL_SENS_MAX_C) ? (hc->target_vl - t_rl) : HG_SPREAD_DEFAULT_K;
+    float spread = sensor_temp_ok(t_rl) ? (hc->target_vl - t_rl) : HG_SPREAD_DEFAULT_K;
     float ratio = clampf((spread - HG_SPREAD_PMIN_K) / (HG_SPREAD_PMAX_K - HG_SPREAD_PMIN_K), 0.0f, 1.0f);
     hc->pump_pwm = hc->pmin + ratio * (hc->pmax - hc->pmin);
     hw_set_hg_pump_pwm(hc->id, hc->pump_pwm);

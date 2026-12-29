@@ -1,13 +1,12 @@
 #ifndef HEAT_SOURCES_H
 #define HEAT_SOURCES_H
 
+#include "sensor_limits.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
 
 // Regel- und Plausibilitaetskonstanten Waermequellen
-#define WQ_SENS_MIN_C           -25.0f
-#define WQ1_SENS_MAX_C          125.0f
 #define WQ1_START_SP_DIFF_K     2.0f    // Min. Übertemperatur über SP-R2 zum Start
 #define WQ1_RAMP_DIFF_START_K   18.0f   // Scan S. 16: Diff 18K (78°C) -> Pmin 50%
 #define WQ1_RAMP_DIFF_END_K     23.0f   // Scan S. 16: Diff 23K (83°C) -> Pmax 100%
@@ -57,7 +56,7 @@ void wq_init(HeatSourceController *wq);
 void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
                   float t_wq1_vl, float t_sp_ko, float t_sp_ku, bool t_sp_ku_valid,
                   float t_sp_r1, bool t_sp_r1_valid, float t_sp_r2,
-                  float t_ww_soll, float max_hg_vl_soll);
+                  float t_ww_soll, float max_hg_vl_soll, float t_wq2_vl);
 bool wq1_af_should_request(const SystemConfig *cfg, int weekday, int minute_of_day,
                            float t_sp_ku, bool t_sp_ku_valid,
                            float t_sp_r1, bool t_sp_r1_valid);

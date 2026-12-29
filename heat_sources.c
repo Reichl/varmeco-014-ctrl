@@ -15,7 +15,7 @@ void wq_init(HeatSourceController *wq) {
 void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
                   float t_wq1_vl, float t_sp_ko, float t_sp_ku, bool t_sp_ku_valid,
                   float t_sp_r1, bool t_sp_r1_valid, float t_sp_r2,
-                  float t_ww_soll, float max_hg_vl_soll) {
+                  float t_ww_soll, float max_hg_vl_soll, float t_wq2_vl) {
     time_t now = time(NULL);
     struct tm local_now;
     wq->wq1_af = localtime_r(&now, &local_now) &&
@@ -24,15 +24,21 @@ void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
                                        t_sp_ku, t_sp_ku_valid, t_sp_r1, t_sp_r1_valid);
 
     /* 1. Fühler-Plausibilitätsprüfung für den Holzvergaser (WQ1) */
-    if (t_wq1_vl < WQ_SENS_MIN_C || t_wq1_vl > WQ1_SENS_MAX_C) {
+    if (t_wq1_vl > SENSOR_OPEN_C) {
+        /* Kabelbruch oder echte Überhitzung: Wärme abführen, Pumpe 100 %. wq1_excess bleibt unverändert */
+        wq->wq1_active = wq->wq1_fg_valve = true;
+        wq->wq1_pump_pwm = WQ_EXCESS_PUMP_DUTY;
+        wq->wq1_lock_timer_s = (uint32_t)cfg->wq1_lock_min * 60U;
+    } else if (t_wq1_vl < SENSOR_SHORT_C) {
         wq->wq1_active = wq->wq1_fg_valve = wq->wq1_excess = false;
         wq->wq1_pump_pwm = 0.0f;
     } else {
         /* Hysterese für Einspeisestart (Kessel >= BTemp + Hyst UND wärmer als Puffer-R2) und Stopp */
+        bool r2_ok = sensor_temp_ok(t_sp_r2); /* defekter R2-Fühler darf eine laufende Ladepumpe nicht stoppen */
         float start_t = cfg->wq1_btemp_min + cfg->wq1_hyst;
-        if (!wq->wq1_active && t_wq1_vl >= start_t && t_wq1_vl > (t_sp_r2 + WQ1_START_SP_DIFF_K)) {
+        if (!wq->wq1_active && t_wq1_vl >= start_t && (!r2_ok || t_wq1_vl > (t_sp_r2 + WQ1_START_SP_DIFF_K))) {
             wq->wq1_active = true;
-        } else if (wq->wq1_active && (t_wq1_vl < cfg->wq1_btemp_min || t_wq1_vl <= t_sp_r2)) {
+        } else if (wq->wq1_active && (t_wq1_vl < cfg->wq1_btemp_min || (r2_ok && t_wq1_vl <= t_sp_r2))) {
             wq->wq1_active = false;
             wq->wq1_excess = false;
             wq->wq1_lock_timer_s = (uint32_t)cfg->wq1_lock_min * 60U;
@@ -64,15 +70,22 @@ void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
     hw_set_wq1_outputs(0.0f, wq->wq1_pump_pwm, wq->wq1_fg_valve, wq->wq1_af);
 
     /* 2. Backup-Wärmequelle (WQ2 / Wärmepumpe): gesperrt, solange WQ1 aktiv oder Sperrzeit läuft */
-    if (!cfg->wq2_enabled || wq->wq1_active || wq->wq1_lock_timer_s > 0) {
+    if (cfg->wq2_enabled && t_wq2_vl > SENSOR_OPEN_C) {
+        /* Kabelbruch oder echte Überhitzung: keine Anforderung, Wärme abführen (auch während der WQ1-Sperre) */
+        wq->wq2_request = false;
+        wq->wq2_fg_valve = true;
+        wq->wq2_pump_pwm = WQ_EXCESS_PUMP_DUTY;
+        wq->wq2_rla_pwm = 0.0f;
+    } else if (!cfg->wq2_enabled || t_wq2_vl < SENSOR_SHORT_C || wq->wq1_active || wq->wq1_lock_timer_s > 0) {
         wq->wq2_request = wq->wq2_fg_valve = false;
         wq->wq2_pump_pwm = wq->wq2_rla_pwm = 0.0f;
     } else {
         /* Anforderung mit Hysterese bei Warmwasser-Unterdeckung (SP-KO) oder Heizkreisbedarf (SP-R1) */
-        bool need = (t_sp_ko < t_ww_soll + WQ2_WW_ON_DIFF_K) ||
-                    (max_hg_vl_soll > WQ2_HG_MIN_ACTIVE_C && t_sp_r1 < max_hg_vl_soll + WQ2_HG_ON_DIFF_K);
-        bool done = (t_sp_ko >= t_ww_soll + WQ2_WW_OFF_DIFF_K) &&
-                    (max_hg_vl_soll <= WQ2_HG_MIN_ACTIVE_C || t_sp_r1 >= max_hg_vl_soll + WQ2_HG_OFF_DIFF_K);
+        bool ko_ok = sensor_temp_ok(t_sp_ko), r1_ok = sensor_temp_ok(t_sp_r1); /* defekte Fühler fordern nicht an */
+        bool need = (ko_ok && t_sp_ko < t_ww_soll + WQ2_WW_ON_DIFF_K) ||
+                    (r1_ok && max_hg_vl_soll > WQ2_HG_MIN_ACTIVE_C && t_sp_r1 < max_hg_vl_soll + WQ2_HG_ON_DIFF_K);
+        bool done = (!ko_ok || t_sp_ko >= t_ww_soll + WQ2_WW_OFF_DIFF_K) &&
+                    (!r1_ok || max_hg_vl_soll <= WQ2_HG_MIN_ACTIVE_C || t_sp_r1 >= max_hg_vl_soll + WQ2_HG_OFF_DIFF_K);
         if (!wq->wq2_request && need) wq->wq2_request = true;
         else if (wq->wq2_request && done) wq->wq2_request = false;
 
