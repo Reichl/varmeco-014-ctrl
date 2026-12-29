@@ -49,7 +49,7 @@
 #define WEIGHTS_TMP_FILE       "/var/lib/varmeco_ctrl/fws_weights.tmp"
 #define MAGIC_NUMBER           0x564D4331
 
-#define PPS_IMPULSES_PER_LITER 450.0f
+#define PPS_IMPULSES_PER_LITER 1000.0f
 
 /* Topologie und Lernparameter des neuronalen FWS-Reglers */
 #define INPUT_NODES            6
