@@ -9,6 +9,10 @@
 #include <math.h>
 #include <signal.h>
 #include <pthread.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 
 /* Zeitbasis der Hauptschleife (10 ms) sowie Teiler für 20-ms-, 50-ms- und 1-s-Aufgaben */
 #define LOOP_PERIOD_US       10000U
@@ -29,6 +33,23 @@ void handle_signal(int sig) { (void)sig; g_running = 0; }
 /* Fühlerwert für die Regler: ungültige Messwerte (nicht gefunden, Lesefehler, Kurzschluss) wie ein Kabelbruch melden */
 static float regel_temp(SensorId id) {
     return hal_get_temp_valid(id) ? hal_get_temp(id) : SENSOR_OPEN_C + 1.0f;
+}
+
+/* Lebenszeichen an den systemd-Watchdog (WatchdogSec), ohne libsystemd; außerhalb von systemd ohne Wirkung */
+static void watchdog_ping(void) {
+    const char *path = getenv("NOTIFY_SOCKET");
+    if (!path || (path[0] != '/' && path[0] != '@')) return;
+    struct sockaddr_un addr = { .sun_family = AF_UNIX };
+    size_t len = strlen(path);
+    if (len >= sizeof(addr.sun_path)) return;
+    memcpy(addr.sun_path, path, len);
+    if (path[0] == '@') addr.sun_path[0] = '\0'; /* abstrakter Socket */
+    int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return;
+    static const char msg[] = "WATCHDOG=1";
+    sendto(fd, msg, sizeof(msg) - 1, MSG_NOSIGNAL | MSG_DONTWAIT,
+           (const struct sockaddr *)&addr, (socklen_t)(offsetof(struct sockaddr_un, sun_path) + len));
+    close(fd);
 }
 
 int main(void) {
@@ -197,6 +218,10 @@ int main(void) {
                 hal_get_temp(SENS_SP_R1), hal_get_temp(SENS_SP_R2), &hg1, hal_get_temp(SENS_HG1_VL), hal_get_temp(SENS_HG1_RL),
                 &hg2, hal_get_temp(SENS_HG2_VL), hal_get_temp(SENS_HG2_RL), hal_get_temp(SENS_AUSSEN),
                 &wq, hal_get_temp(SENS_WQ1_VL), hal_get_temp(SENS_WQ1_RL), temperatures, temperature_valid, outputs);
+
+            // E) Lebenszeichen erst nach einem vollständigen Regeldurchlauf senden
+
+            watchdog_ping();
         }
         usleep(LOOP_PERIOD_US);
     }

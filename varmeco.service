@@ -17,6 +17,9 @@ CPUSchedulingPriority=50
 Restart=always
 RestartSec=2
 
+# Neustart, wenn die Hauptschleife 30 s lang kein Lebenszeichen sendet
+WatchdogSec=30
+
 # Genug Zeit für sauberes Abschalten & Flash-Speichern beim Shutdown
 KillSignal=SIGTERM
 TimeoutStopSec=10
