@@ -38,6 +38,7 @@ typedef struct {
     float pmin, pmax, mixer_gain;
     float target_vl, pump_pwm;
     int mixer_dir, pulse_timer_s, close_timer_s;
+    bool vl_fault;
 } HeatingCircuit;
 
 /* Hardware-Schnittstellen und 1-Sekunden-Regelungsfunktion für einen Heizkreis */

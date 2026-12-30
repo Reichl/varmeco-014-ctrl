@@ -15,13 +15,17 @@ void heating_init(HeatingCircuit *hc, int id) {
 /* Regelt im 1-Sekunden-Takt Sommerabschaltung, Heizkurve, Pumpendrehzahl und 3-Punkt-Mischer */
 void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_rl,
                        float shift_k, bool heat_excess) {
-    /* 1. Fühler-Plausibilitätsprüfung: Außenfühler durch Ersatzwert ersetzen, ohne Vorlauffühler abschalten */
+    /* 1. Fühler-Plausibilitätsprüfung: Außenfühler durch Ersatzwert ersetzen, ohne Vorlauffühler Pumpe aus und Mischer zu */
     if (!sensor_temp_ok(t_aussen)) t_aussen = HG_AUSSEN_ERSATZ_C;
     if (!sensor_temp_ok(t_vl)) {
-        hc->active = false; hc->pump_pwm = 0.0f; hc->mixer_dir = 0;
-        hw_set_hg_pump_pwm(hc->id, 0.0f); hw_set_hg_mixer(hc->id, 0);
+        /* Bei neu erkanntem Fehler den Mischer einmal für die volle Laufzeit zufahren, auch direkt nach dem Start */
+        if (!hc->vl_fault) { hc->vl_fault = true; hc->close_timer_s = HG_MIXER_CLOSE_TIME_S; }
+        hc->active = false; hc->target_vl = 0.0f; hc->pump_pwm = 0.0f;
+        hc->mixer_dir = (hc->close_timer_s > 0) ? (--hc->close_timer_s, -1) : 0;
+        hw_set_hg_pump_pwm(hc->id, 0.0f); hw_set_hg_mixer(hc->id, hc->mixer_dir);
         return;
     }
+    hc->vl_fault = false;
 
     /* 2. Betriebsmodus-Entscheidung (Freigabe, Übertemperatur-Zwangsabnahme, Zeitprogramm, Sommer-Aus mit 1K Hysterese) */
     bool timer_off = (shift_k <= (HG_SLOT_OFF + 1.0f));

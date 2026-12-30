@@ -26,6 +26,11 @@ SystemConfig g_cfg;
 /* Signal-Handler für sauberes Herunterfahren bei SIGINT (Strg+C) oder SIGTERM (systemd stop) */
 void handle_signal(int sig) { (void)sig; g_running = 0; }
 
+/* Fühlerwert für die Regler: ungültige Messwerte (nicht gefunden, Lesefehler, Kurzschluss) wie ein Kabelbruch melden */
+static float regel_temp(SensorId id) {
+    return hal_get_temp_valid(id) ? hal_get_temp(id) : SENSOR_OPEN_C + 1.0f;
+}
+
 int main(void) {
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
@@ -158,17 +163,16 @@ int main(void) {
             hal_set_ssr_duty(SSR_PUMP_FW, fws_pwm);
 
             bool excess = (solar.excess_active || wq.wq1_excess);
-            heating_update_1s(&hg1, hal_get_temp(SENS_AUSSEN), hal_get_temp(SENS_HG1_VL), hal_get_temp(SENS_HG1_RL), config_get_active_hg_shift(&g_cfg, 1), excess);
-            heating_update_1s(&hg2, hal_get_temp(SENS_AUSSEN), hal_get_temp(SENS_HG2_VL), hal_get_temp(SENS_HG2_RL), config_get_active_hg_shift(&g_cfg, 2), excess);
+            heating_update_1s(&hg1, hal_get_temp(SENS_AUSSEN), regel_temp(SENS_HG1_VL), regel_temp(SENS_HG1_RL), config_get_active_hg_shift(&g_cfg, 1), excess);
+            heating_update_1s(&hg2, hal_get_temp(SENS_AUSSEN), regel_temp(SENS_HG2_VL), regel_temp(SENS_HG2_RL), config_get_active_hg_shift(&g_cfg, 2), excess);
 
             float max_hg = fmaxf(hg1.active ? hg1.target_vl : 0.0f, hg2.active ? hg2.target_vl : 0.0f);
             /* Ungültiger WQ1-Vorlauffühler wird wie ein Kabelbruch behandelt: Ladepumpe vorsorglich auf 100 % */
-            float t_wq1_regel = hal_get_temp_valid(SENS_WQ1_VL) ? hal_get_temp(SENS_WQ1_VL) : SENSOR_OPEN_C + 1.0f;
-            wq_update_1s(&wq, &g_cfg, t_wq1_regel, hal_get_temp(SENS_SP_KO),
+            wq_update_1s(&wq, &g_cfg, regel_temp(SENS_WQ1_VL), hal_get_temp(SENS_SP_KO),
                          hal_get_temp(SENS_SP_KU), hal_get_temp_valid(SENS_SP_KU),
                          hal_get_temp(SENS_SP_R1), hal_get_temp_valid(SENS_SP_R1),
                          hal_get_temp(SENS_SP_R2), t_soll, max_hg, hal_get_temp(SENS_WQ2_VL));
-            solar_update_1s(&solar, &g_cfg, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SOL_VL), hal_get_temp(SENS_SP_R2), hal_get_temp(SENS_SP_KO));
+            solar_update_1s(&solar, &g_cfg, regel_temp(SENS_SOL_KOLL), regel_temp(SENS_SOL_VL), regel_temp(SENS_SP_R2), regel_temp(SENS_SP_KO));
 
             // C) LCD-Update
 
