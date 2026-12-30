@@ -73,9 +73,17 @@ static int open_tz(const char *name) {
 
 /* Liest einen Sensorwert (Milligrad) per pread, addiert den Fühler-Offset und glättet per Tiefpass (alpha) */
 static void read_sensor_idx(int idx, float alpha) {
-    if (s_tz_fds[idx] < 0) return;
+    if (s_tz_fds[idx] < 0) {
+        s_temp_valid[idx] = false;
+        return;
+    }
     char buf[32];
     ssize_t len = pread(s_tz_fds[idx], buf, sizeof(buf) - 1, 0);
+    if (len <= 0) {
+        /* Lesefehler: keinen veralteten Messwert als gültig weiterverwenden */
+        s_temp_valid[idx] = false;
+        return;
+    }
     if (len > 0) {
         buf[len] = '\0';
 

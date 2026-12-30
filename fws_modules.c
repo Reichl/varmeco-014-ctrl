@@ -126,7 +126,8 @@ void zirk_set_pump(ZirkController *zc, bool on) {
 
 /* 10ms-Zustandsmaschine zur Komfort-Zirkulation über kurzes Anzapfen (0,5 s bis 4,0 s) */
 bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
-                      float flow_l_min, float t_puffer, float t_fwe_zirk, float t_soll) {
+                      float flow_l_min, float t_puffer, bool t_puffer_valid,
+                      float t_fwe_zirk, bool t_fwe_zirk_valid, float t_soll) {
     bool tick_1s = (++zc->sub_tick >= 100);
     if (tick_1s) {
         zc->sub_tick = 0;
@@ -150,7 +151,8 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
                     zc->state_timer_s = cfg->zirk_cooldown_s;
                 }
             } else {
-                if (sensor_temp_ok(t_fwe_zirk) && sensor_temp_ok(t_puffer) &&
+                if (t_puffer_valid && t_fwe_zirk_valid &&
+                    sensor_temp_ok(t_fwe_zirk) && sensor_temp_ok(t_puffer) &&
                     zc->tap_timer_ms >= ZIRK_TAP_MIN_MS && zc->tap_timer_ms <= ZIRK_TAP_MAX_MS &&
                     t_fwe_zirk < (t_soll - cfg->zirk_stop_hyst_k) && t_puffer > t_soll) {
                     zc->state = ZIRK_RUNNING;
@@ -165,7 +167,8 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
         /* Zirkulation aktiv: läuft bis Zieltemperatur erreicht oder Laufzeit abgelaufen */
         case ZIRK_RUNNING:
             zirk_set_pump(zc, true);
-            if (!sensor_temp_ok(t_fwe_zirk) ||
+            if (!t_puffer_valid || !t_fwe_zirk_valid ||
+                !sensor_temp_ok(t_puffer) || !sensor_temp_ok(t_fwe_zirk) ||
                 (t_fwe_zirk >= (t_soll - cfg->zirk_stop_hyst_k))) {
                 zirk_set_pump(zc, false);
                 zc->state = ZIRK_COOLDOWN;

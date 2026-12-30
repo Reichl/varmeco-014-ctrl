@@ -75,7 +75,9 @@ int main(void) {
     	}
 
         /* Komfort-Zirkulations-Zustandsmaschine (Kurzzapferkennung) im 10-ms-Takt ausführen */
-        bool zirk_on = zirk_update_10ms(&zirk, &g_cfg, g_flow_l_min, hal_get_temp(SENS_SP_KU), hal_get_temp(SENS_FWE_ZIRK), t_soll);
+        bool zirk_on = zirk_update_10ms(&zirk, &g_cfg, g_flow_l_min,
+            hal_get_temp(SENS_SP_KU), hal_get_temp_valid(SENS_SP_KU),
+            hal_get_temp(SENS_FWE_ZIRK), hal_get_temp_valid(SENS_FWE_ZIRK), t_soll);
 
         /* Alle 50 ms: Bedientasten abfragen und bei Eingabe das LCD sofort aktualisieren */
         if (++tick_50ms >= TICKS_50MS) {
@@ -113,8 +115,9 @@ int main(void) {
             float dt_aus = t_aus - t_aus_prev; t_aus_prev = t_aus;
 
             /* Verbrühschutz bei Überschreiten der Maximaltemperatur */
-            if (!sensor_temp_ok(t_ein) || !sensor_temp_ok(t_aus)) {
-                /* Fühlerfehler: ohne Ein-/Austrittstemperatur keine Regelung (Verbrühschutz) */
+            if (!hal_get_temp_valid(SENS_FWE_EIN) || !hal_get_temp_valid(SENS_FWE_AUS) ||
+                !sensor_temp_ok(t_ein) || !sensor_temp_ok(t_aus)) {
+                /* Fühlerfehler oder Lesefehler: ohne gültige Ein-/Austrittstemperatur keine Regelung (Verbrühschutz) */
                 fws_pwm = 0.0f;
                 for (int i = 0; i < DEADTIME_STEPS; i++) hist[i].valid = false;
             }
