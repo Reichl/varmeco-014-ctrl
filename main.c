@@ -162,7 +162,9 @@ int main(void) {
             heating_update_1s(&hg2, hal_get_temp(SENS_AUSSEN), hal_get_temp(SENS_HG2_VL), hal_get_temp(SENS_HG2_RL), config_get_active_hg_shift(&g_cfg, 2), excess);
 
             float max_hg = fmaxf(hg1.active ? hg1.target_vl : 0.0f, hg2.active ? hg2.target_vl : 0.0f);
-            wq_update_1s(&wq, &g_cfg, hal_get_temp(SENS_WQ1_VL), hal_get_temp(SENS_SP_KO),
+            /* Ungültiger WQ1-Vorlauffühler wird wie ein Kabelbruch behandelt: Ladepumpe vorsorglich auf 100 % */
+            float t_wq1_regel = hal_get_temp_valid(SENS_WQ1_VL) ? hal_get_temp(SENS_WQ1_VL) : SENSOR_OPEN_C + 1.0f;
+            wq_update_1s(&wq, &g_cfg, t_wq1_regel, hal_get_temp(SENS_SP_KO),
                          hal_get_temp(SENS_SP_KU), hal_get_temp_valid(SENS_SP_KU),
                          hal_get_temp(SENS_SP_R1), hal_get_temp_valid(SENS_SP_R1),
                          hal_get_temp(SENS_SP_R2), t_soll, max_hg, hal_get_temp(SENS_WQ2_VL));
