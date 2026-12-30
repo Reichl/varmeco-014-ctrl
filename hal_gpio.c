@@ -301,6 +301,13 @@ void* ssr_pwm_thread(void* arg) {
 
 /* Gibt beim Programmende alle libgpiod-Handles und das Input-Device sauber frei */
 void hal_cleanup_gpio(void) {
+    /* Mischer und Kesselanforderungen vor der Freigabe abschalten, sonst können die Leitungen aktiv bleiben */
+    set_exp3(s_off_hg1_up, false);
+    set_exp3(s_off_hg1_dn, false);
+    set_exp3(s_off_hg2_up, false);
+    set_exp3(s_off_hg2_dn, false);
+    set_exp3(s_off_wq1_af, false);
+    set_exp3(s_off_wq2_af, false);
     if (s_req_exp1) { gpiod_line_request_release(s_req_exp1); s_req_exp1 = NULL; }
     if (s_req_exp3) { gpiod_line_request_release(s_req_exp3); s_req_exp3 = NULL; }
     if (s_input_fd >= 0) { close(s_input_fd); s_input_fd = -1; }
