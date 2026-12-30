@@ -169,6 +169,7 @@ bool zirk_update_10ms(ZirkController *zc, const SystemConfig *cfg,
             zirk_set_pump(zc, true);
             if (!t_puffer_valid || !t_fwe_zirk_valid ||
                 !sensor_temp_ok(t_puffer) || !sensor_temp_ok(t_fwe_zirk) ||
+                t_puffer <= t_soll ||
                 (t_fwe_zirk >= (t_soll - cfg->zirk_stop_hyst_k))) {
                 zirk_set_pump(zc, false);
                 zc->state = ZIRK_COOLDOWN;
