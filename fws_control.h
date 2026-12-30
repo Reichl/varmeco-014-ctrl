@@ -9,7 +9,7 @@
 #include "heat_sources.h"
 
 // Konstanten fuer FWS-Vorsteuerung, NN-Normalisierung & Zirkulation
-#define FWS_MIN_FLOW_L_MIN      0.5f    // Schwellwert Zapferkennung (L/min)
+#define FWS_MIN_FLOW_L_MIN      0.25f    // Schwellwert Zapferkennung (L/min)
 #define FWS_ZIRK_PWM_MIN        0.15f   // Mindestleistung Ladepumpe bei Zirkulation
 #define FWS_ZIRK_PWM_MAX        0.45f   // Maximalleistung Ladepumpe bei Zirkulation
 #define FWS_ZIRK_P_GAIN         0.03f   // P-Anteil Nachheizen Zirkulation
@@ -18,7 +18,7 @@
 #define FWS_PUFFER_MIN_DELTA_K  5.0f    // Mindest-Temperaturhub gegen Division durch 0
 #define FWS_FF_SCALE_FACTOR     25.0f   // Hydraulischer Skalierungsfaktor Vorsteuerung
 #define FWS_NN_LEARN_MIN_DIFF_K 3.0f    // Min. Puffer-Uebertemperatur fuer NN-Training
-#define FWS_NN_MAX_RISE_K       5.0f    // Schneller Ruecklaufanstieg fuer Zirk-Stopp
+#define FWS_NN_MAX_RISE_K       10.0f    // Schneller Ruecklaufanstieg fuer Zirk-Stopp
 
 /* Skalierungs- und Initialisierungsparameter für das neuronale Netz (Eingänge auf ~0..1 normiert) */
 #define NN_INIT_WEIGHT_RANGE    0.2f
