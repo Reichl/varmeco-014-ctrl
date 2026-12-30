@@ -2,7 +2,33 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <time.h>
+#include <string.h>
+#include <stdlib.h>
+#include <dirent.h>
 #include <sys/stat.h>
+
+#define CSV_KEEP_FILES 365 /* so viele Tagesdateien bleiben erhalten */
+
+static int is_daily_csv(const struct dirent *e) {
+    return strlen(e->d_name) == 22 && strncmp(e->d_name, "varmeco_", 8) == 0 &&
+           strcmp(e->d_name + 18, ".csv") == 0;
+}
+
+/* Löscht die ältesten Tagesdateien. Gezählt werden Dateien statt Tage, damit eine falsch gestellte Uhr nicht alles löscht */
+static void prune_csv_logs(void) {
+    struct dirent **list;
+    int n = scandir(CSV_LOG_DIR, &list, is_daily_csv, alphasort);
+    if (n < 0) return;
+    for (int i = 0; i < n; i++) {
+        if (i < n - CSV_KEEP_FILES) {
+            char path[128];
+            snprintf(path, sizeof(path), "%s/%.22s", CSV_LOG_DIR, list[i]->d_name);
+            unlink(path);
+        }
+        free(list[i]);
+    }
+    free(list);
+}
 
 /* Erstellt das Verzeichnis für die täglichen CSV-Protokolldateien, falls noch nicht vorhanden */
 void telemetry_init(void) {
@@ -126,6 +152,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
                     outputs[OUT_WQ1_FG_V] > 0.5f, outputs[OUT_WQ2_FG_V] > 0.5f,
                     t_hg1_rl, t_hg2_rl, t_wq1_rl);
             fclose(cfp);
+            if (is_new) prune_csv_logs();
         }
     }
 }

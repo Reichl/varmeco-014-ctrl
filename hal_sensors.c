@@ -144,7 +144,16 @@ bool hal_get_temp_valid(SensorId id) {
 void* pps_flow_thread(void* arg) {
     (void)arg;
     int fd = open(PPS_DEVICE_PATH, O_RDWR);
-    if (fd < 0) return NULL;
+    if (fd < 0) {
+        /* Ohne Durchflussmessung wird keine Zapfung erkannt: melden und weiter versuchen */
+        perror("[FEHLER] Durchflussmesser " PPS_DEVICE_PATH);
+        while (fd < 0 && g_running) {
+            sleep(5);
+            fd = open(PPS_DEVICE_PATH, O_RDWR);
+        }
+        if (fd < 0) return NULL;
+        fprintf(stderr, "[SYSTEM] Durchflussmesser wieder verfügbar\n");
+    }
     struct pps_fdata fdata;
     memset(&fdata, 0, sizeof(fdata));
     fdata.timeout.sec = 1;

@@ -169,6 +169,8 @@ bool lcd_handle_keys(LcdDisplay *lcd, uint8_t pressed, SystemConfig *cfg) {
                 float *v = (float*)it->ptr; *v += dir * it->step;
                 if (*v < it->min_v) *v = it->min_v;
                 if (*v > it->max_v) *v = it->max_v;
+                /* Solar: dT-Aus mindestens 1 K unter dT-Ein halten */
+                if (cfg->sol_dt_off > cfg->sol_dt_on - 1.0f) cfg->sol_dt_off = cfg->sol_dt_on - 1.0f;
             } else if (it->type == ITEM_BOOL) *(bool*)it->ptr = !(*(bool*)it->ptr);
             else if (it->type == ITEM_MAN) *(uint8_t*)it->ptr = (*(uint8_t*)it->ptr + dir + 3) % 3;
             else if (it->type == ITEM_U16) {

@@ -31,7 +31,8 @@ void solar_update_1s(SolarController *sc, const SystemConfig *cfg,
         sc->kol_pump_on = false;
     } else if (!sc->kol_pump_on && dt_koll >= cfg->sol_dt_on) {
         sc->kol_pump_on = true;
-    } else if (sc->kol_pump_on && dt_koll <= cfg->sol_dt_off) {
+    } else if (sc->kol_pump_on && dt_koll <= (cfg->sol_dt_off < cfg->sol_dt_on ? cfg->sol_dt_off : cfg->sol_dt_on - 1.0f)) {
+        /* Ausschaltschwelle bleibt immer unter der Einschaltschwelle, sonst würde die Pumpe takten */
         sc->kol_pump_on = false;
     }
 
