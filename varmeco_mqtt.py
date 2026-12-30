@@ -28,6 +28,10 @@ VALUES = [
 ]
 
 
+# Umbenannte Fuehler behalten ihre bisherige ID, damit Home Assistant keine neuen Entitaeten anlegt
+FRUEHERE_NAMEN = {'Puffer Kopf': 'Puffer oben', 'Puffer Kuppel': 'Puffer unten'}
+
+
 def slug(name):
     return re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_')
 
@@ -45,7 +49,7 @@ def read_status():
 def discovery(data):
     """Erzeugt (Topic, Konfiguration) fuer alle Home-Assistant-Entitaeten."""
     def entity(component, name, template, extra=None, valid=None):
-        uid = 'varmeco_' + slug(name)
+        uid = 'varmeco_' + slug(FRUEHERE_NAMEN.get(name, name))
         cfg = {'name': name, 'unique_id': uid, 'device': DEVICE, 'state_topic': STATE,
                'value_template': template, 'availability_mode': 'all',
                'availability': [{'topic': AVAIL}]}

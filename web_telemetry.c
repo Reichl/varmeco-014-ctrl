@@ -27,7 +27,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
         "WQ1 Vorlauf", "WQ1 Ruecklauf", "WQ2 Vorlauf", "WQ2 Ruecklauf",
         "Heizkreis 1 Vorlauf", "Heizkreis 1 Ruecklauf", "Heizkreis 2 Vorlauf", "Heizkreis 2 Ruecklauf",
         "Aussentemperatur", "Solarkollektor", "Solar Vorlauf",
-        "Puffer oben", "Puffer unten", "Puffer R1", "Puffer R2"
+        "Puffer Kopf", "Puffer Kuppel", "Puffer R1", "Puffer R2"
     };
     static const char *output_names[OUT_COUNT] = {
         "Frischwasserpumpe", "Zirkulationspumpe", "Solarkollektorpumpe", "Solar-Heizkreispumpe",
@@ -114,16 +114,17 @@ void telemetry_update_1s(const SystemConfig *cfg,
         FILE *cfp = fopen(csv_path, "a");
         if (cfp) {
             if (is_new) {
-                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req;VENT_FW;SOL_FG_V;WQ1_FG_V;WQ2_FG_V\n");
+                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req;VENT_FW;SOL_FG_V;WQ1_FG_V;WQ2_FG_V;HG1_RL;HG2_RL;WQ1_RL\n");
             }
-            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d;%d;%d;%d;%d\n",
+            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d;%d;%d;%d;%d;%.1f;%.1f;%.1f\n",
                     tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
                     t_aussen, t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f,
                     t_koll, t_sol_vl, t_sp_ko, t_sp_ku, t_sp_r1, t_sp_r2,
                     hg1->target_vl, t_hg1_vl, hg2->target_vl, t_hg2_vl,
                     t_wq1_vl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request,
                     outputs[OUT_VENT_FW] > 0.5f, outputs[OUT_SOL_FG_V] > 0.5f,
-                    outputs[OUT_WQ1_FG_V] > 0.5f, outputs[OUT_WQ2_FG_V] > 0.5f);
+                    outputs[OUT_WQ1_FG_V] > 0.5f, outputs[OUT_WQ2_FG_V] > 0.5f,
+                    t_hg1_rl, t_hg2_rl, t_wq1_rl);
             fclose(cfp);
         }
     }
