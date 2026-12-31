@@ -20,7 +20,7 @@ int main(void) {
     config_set_defaults(&cfg);
 
     assert(cfg.wq1_min_ku == 40.0f);
-    assert(cfg.wq1_min_r1 == 40.0f);
+    assert(cfg.wq1_min_r1 == 35.0f);
     assert(config_wq1_window_active(&cfg, 0, 5 * 60));
     assert(config_wq1_window_active(&cfg, 4, 20 * 60 + 59));
     assert(!config_wq1_window_active(&cfg, 0, 21 * 60));
@@ -42,10 +42,10 @@ int main(void) {
 
     cfg.sched_wq1[0] = (TimeWindow){.on = {5, 0}, .off = {21, 0}};
     assert(wq1_af_should_request(&cfg, 0, 12 * 60, 39.9f, true, 45.0f, true));
-    assert(wq1_af_should_request(&cfg, 0, 12 * 60, 45.0f, true, 39.9f, true));
-    assert(!wq1_af_should_request(&cfg, 0, 12 * 60, 40.0f, true, 40.0f, true));
+    assert(wq1_af_should_request(&cfg, 0, 12 * 60, 45.0f, true, 34.9f, true));
+    assert(!wq1_af_should_request(&cfg, 0, 12 * 60, 40.0f, true, 35.0f, true));
     assert(!wq1_af_should_request(&cfg, 0, 12 * 60, 39.0f, false, 40.0f, true));
-    assert(!wq1_af_should_request(&cfg, 0, 12 * 60, 40.0f, true, 39.0f, false));
+    assert(!wq1_af_should_request(&cfg, 0, 12 * 60, 40.0f, true, 34.0f, false));
     assert(!wq1_af_should_request(&cfg, 0, 21 * 60, 20.0f, true, 20.0f, true));
     return 0;
 }
