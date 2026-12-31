@@ -14,6 +14,9 @@
 #include <linux/input.h>
 #include <gpiod.h>
 
+/* Frischwasserpumpe darf tiefer takten: bei kleinen Zapfmengen sind 15 % viel zu viel */
+#define SSR_FW_MIN_DUTY 0.05f
+
 extern volatile int g_running;
 extern SystemConfig g_cfg;
 
@@ -121,7 +124,8 @@ float hal_get_output_value(uint8_t output_id) {
 
     float value = apply_man_duty((OutputChannel)output_id, s_ssr_duty[ch]);
     if (s_ssr_is_pump[ch]) {
-        if (value > 0.01f && value < 0.15f) value = 0.15f;
+        float min_duty = (ch == SSR_PUMP_FW) ? SSR_FW_MIN_DUTY : 0.15f;
+        if (value > 0.01f && value < min_duty) value = min_duty;
         return value;
     }
     return apply_man_bool((OutputChannel)output_id, value > 0.01f) ? 1.0f : 0.0f;
@@ -260,7 +264,8 @@ void* ssr_pwm_thread(void* arg) {
                 float d = apply_man_duty(s_ssr_map[ch], s_ssr_duty[ch]);
                 bool on;
                 if (s_ssr_is_pump[ch]) {
-                    if (d > 0.01f && d < 0.15f) d = 0.15f; /* Mindestdrehzahl-Schutz gegen Festlaufen */
+                    float min_duty = (ch == SSR_PUMP_FW) ? SSR_FW_MIN_DUTY : 0.15f;
+                    if (d > 0.01f && d < min_duty) d = min_duty; /* Mindestleistung gegen Festlaufen */
                     if (ch == SSR_PUMP_FW) {
                         /* Gleichmäßig verteilte 20-ms-Impulse statt eines Blocks je Sekunde: neue Werte wirken sofort */
                         on = false;
