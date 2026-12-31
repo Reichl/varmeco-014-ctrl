@@ -180,6 +180,15 @@ bool  config_save(const SystemConfig *cfg);
 /* Ermittelt den aktuell gültigen Sollwert aus dem Wochenprogramm (Werktag / Wochenende) */
 float config_get_active_fwe_soll(const SystemConfig *cfg);
 float config_get_active_hg_shift(const SystemConfig *cfg, int hg_id);
+/* Party-Modus: WW und HG1/HG2 ignorieren die Zeitprogramme und nehmen deren höchsten Wert.
+ * Bewusst nicht in SystemConfig gespeichert: nach einem Neustart läuft die Anlage normal. */
+#define PARTY_DEFAULT_H  12
+#define PARTY_MAX_H      72
+extern uint16_t g_party_hours;
+void     party_set(bool on);          /* EIN startet die Zeit (g_party_hours) neu */
+bool     party_active(void);
+uint32_t party_remaining_s(void);
+
 bool config_wq1_window_active(const SystemConfig *cfg, int weekday, int minute_of_day);
 
 #endif // CONFIG_H

@@ -93,6 +93,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
             "  \"hg1\": {\"on\": %d, \"soll\": %.1f, \"vl\": %.1f, \"rl\": %.1f, \"pwm\": %.0f, \"mix\": %d},\n"
             "  \"hg2\": {\"on\": %d, \"soll\": %.1f, \"vl\": %.1f, \"rl\": %.1f, \"pwm\": %.0f, \"mix\": %d},\n"
             "  \"aussen\": %.1f,\n"
+            "  \"party\": {\"on\": %d, \"rest_s\": %u},\n"
             "  \"wq\": {\"wq1_on\": %d, \"wq1_af\": %d, \"wq1_vl\": %.1f, \"wq1_rl\": %.1f, \"wq1_pwm\": %.0f, \"wq2_req\": %d, \"lock_s\": %u},\n"
             "  \"wq1_af_settings\": {\"t_min_ku\": %.1f, \"t_min_r1\": %.1f, \"profile\": \"%s\", \"on\": \"%02u:%02u\", \"off\": \"%02u:%02u\"},\n"
             "  \"temperatures\": [",
@@ -104,6 +105,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
             hg1->active, hg1->target_vl, t_hg1_vl, t_hg1_rl, hg1->pump_pwm * 100.0f, hg1->mixer_dir,
             hg2->active, hg2->target_vl, t_hg2_vl, t_hg2_rl, hg2->pump_pwm * 100.0f, hg2->mixer_dir,
             t_aussen,
+            party_active(), (unsigned)party_remaining_s(),
             wq->wq1_active, outputs[OUT_WQ1_AF] > 0.5f, t_wq1_vl, t_wq1_rl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request, wq->wq1_lock_timer_s,
             cfg->wq1_min_ku, cfg->wq1_min_r1, wq1_profile ? "Wochenende" : "Werktage",
             wq1_window->on.hour, wq1_window->on.minute, wq1_window->off.hour, wq1_window->off.minute
@@ -140,9 +142,9 @@ void telemetry_update_1s(const SystemConfig *cfg,
         FILE *cfp = fopen(csv_path, "a");
         if (cfp) {
             if (is_new) {
-                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req;VENT_FW;SOL_FG_V;WQ1_FG_V;WQ2_FG_V;HG1_RL;HG2_RL;WQ1_RL\n");
+                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req;VENT_FW;SOL_FG_V;WQ1_FG_V;WQ2_FG_V;HG1_RL;HG2_RL;WQ1_RL;PARTY\n");
             }
-            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d;%d;%d;%d;%d;%.1f;%.1f;%.1f\n",
+            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d;%d;%d;%d;%d;%.1f;%.1f;%.1f;%d\n",
                     tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
                     t_aussen, t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f,
                     t_koll, t_sol_vl, t_sp_ko, t_sp_ku, t_sp_r1, t_sp_r2,
@@ -150,7 +152,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
                     t_wq1_vl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request,
                     outputs[OUT_VENT_FW] > 0.5f, outputs[OUT_SOL_FG_V] > 0.5f,
                     outputs[OUT_WQ1_FG_V] > 0.5f, outputs[OUT_WQ2_FG_V] > 0.5f,
-                    t_hg1_rl, t_hg2_rl, t_wq1_rl);
+                    t_hg1_rl, t_hg2_rl, t_wq1_rl, party_active());
             fclose(cfp);
             if (is_new) prune_csv_logs();
         }

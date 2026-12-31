@@ -150,10 +150,49 @@ static float eval_schedule(const TimeSlot slots[2][SCHEDULE_SLOTS], float fallba
     return val;
 }
 
+/* Party-Modus: Ende als monotone Zeit, damit ein Verstellen der Uhr die Dauer nicht ändert */
+uint16_t g_party_hours = PARTY_DEFAULT_H;
+static time_t s_party_end = 0;
+
+static time_t monotonic_s(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec;
+}
+
+void party_set(bool on) { s_party_end = on ? monotonic_s() + (time_t)g_party_hours * 3600 : 0; }
+
+uint32_t party_remaining_s(void) {
+    time_t now = monotonic_s();
+    return (s_party_end > now) ? (uint32_t)(s_party_end - now) : 0;
+}
+
+bool party_active(void) { return party_remaining_s() > 0; }
+
+/* Höchster Wert aller aktiven Schaltpunkte (Werktag und Wochenende), "HK AUS" zählt nicht */
+static float schedule_max(const TimeSlot slots[2][SCHEDULE_SLOTS], float fallback) {
+    float best = 0.0f;
+    bool found = false;
+    for (int d = 0; d < 2; d++) {
+        for (int i = 0; i < SCHEDULE_SLOTS; i++) {
+            const TimeSlot *ts = &slots[d][i];
+            if (ts->hour >= 24 || ts->value <= HG_SLOT_OFF + 1.0f) continue;
+            if (!found || ts->value > best) { best = ts->value; found = true; }
+        }
+    }
+    return found ? best : fallback;
+}
+
 /* Gibt die aktuell gültige Warmwasser-Solltemperatur (°C) laut Zeitprogramm zurück */
-float config_get_active_fwe_soll(const SystemConfig *cfg) { return eval_schedule(cfg->sched_fwe, cfg->fwe_t_soll_default); }
+float config_get_active_fwe_soll(const SystemConfig *cfg) {
+    if (party_active()) return schedule_max(cfg->sched_fwe, cfg->fwe_t_soll_default);
+    return eval_schedule(cfg->sched_fwe, cfg->fwe_t_soll_default);
+}
 /* Gibt die aktuell gültige Heizkurven-Parallelverschiebung (K) oder HG_SLOT_OFF für HG1/HG2 zurück */
-float config_get_active_hg_shift(const SystemConfig *cfg, int hg_id) { return eval_schedule(hg_id == 1 ? cfg->sched_hg1 : cfg->sched_hg2, 0.0f); }
+float config_get_active_hg_shift(const SystemConfig *cfg, int hg_id) {
+    if (party_active()) return schedule_max(hg_id == 1 ? cfg->sched_hg1 : cfg->sched_hg2, 0.0f);
+    return eval_schedule(hg_id == 1 ? cfg->sched_hg1 : cfg->sched_hg2, 0.0f);
+}
 
 static int schedule_minutes(ScheduleTime t) {
     if (t.hour >= 24 || t.minute >= 60) return -1;

@@ -74,7 +74,12 @@ void lcd_update_system(LcdDisplay *lcd, const SystemConfig *cfg, float t_soll, f
         /* 6 Statusseiten: Warmwasser, Zirkulation, Solar, Heizkreise, Wärmequellen und Uhr */
         switch (lcd->status_page) {
             case 0: snprintf(l1, sizeof(l1), "WW:%4.1f/%4.1fC %4.1fL", t_aus, t_soll, flow);
-                    snprintf(l2, sizeof(l2), "FWE:%2.0fC PWM:%3.0f%% Z:%d", t_ein, fws_pwm * 100.0f, zirk_on); break;
+                    snprintf(l2, sizeof(l2), "FWE:%2.0fC PWM:%3.0f%% Z:%d", t_ein, fws_pwm * 100.0f, zirk_on);
+                    if (party_active()) {
+                        uint32_t rest = party_remaining_s();
+                        snprintf(l2, sizeof(l2), "** PARTY %2u:%02uh **", (unsigned)(rest / 3600), (unsigned)(rest / 60 % 60));
+                    }
+                    break;
             case 1: snprintf(l1, sizeof(l1), "WW-Soll:  %4.1f C    ", t_soll);
                     snprintf(l2, sizeof(l2), "Zirk:%-6s ZR:%4.1fC", zirk_on ? "AKTIV" : "BEREIT", t_zrk); break;
             case 2: snprintf(l1, sizeof(l1), "Koll:%3.0fC  SP-O:%2.0fC ", t_koll, t_sp_ko);

@@ -25,6 +25,7 @@ VALUES = [
     ('Heizkreis 1 Vorlauf Soll', 'hg1.soll', '°C'),
     ('Heizkreis 2 Vorlauf Soll', 'hg2.soll', '°C'),
     ('WQ1 Sperrzeit', 'wq.lock_s', 's'),
+    ('Party Restzeit', 'party.rest_s', 's'),
 ]
 
 
@@ -69,6 +70,7 @@ def discovery(data):
         else:
             yield entity('binary_sensor', o['name'],
                          "{{ 'ON' if value_json.outputs[%d].value > 0 else 'OFF' }}" % i)
+    yield entity('binary_sensor', 'Party-Modus', "{{ 'ON' if value_json.party.on else 'OFF' }}")
     for name, path, unit in VALUES:
         yield entity('sensor', name, '{{ value_json.%s }}' % path, {'unit_of_measurement': unit})
 

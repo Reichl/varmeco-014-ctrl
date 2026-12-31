@@ -88,7 +88,9 @@ function render(d) {
 
   const bad = d.temperatures.filter(s => !s.valid).map(s => nice(s.name));
   const manual = d.outputs.filter(o => o.mode !== 0).map(o => `${o.name} (${o.mode === 2 ? 'EIN' : 'AUS'})`);
+  const rest = d.party?.rest_s ?? 0;
   $('alerts').innerHTML =
+    (d.party?.on ? `<div class="banner"><b>🎉 Party-Modus aktiv</b> · noch ${Math.floor(rest / 3600)} h ${Math.floor(rest / 60) % 60} min</div>` : '') +
     (manual.length ? `<div class="banner"><b>Handbetrieb aktiv:</b> ${manual.join(', ')}</div>` : '') +
     (bad.length ? `<div class="banner crit"><b>Fühler ohne Signal:</b> ${bad.join(', ')}</div>` : '');
 
