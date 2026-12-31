@@ -139,6 +139,7 @@ int main(void) {
 
             float flow = g_flow_l_min, t_ein = hal_get_temp(SENS_FWE_EIN), t_aus = hal_get_temp(SENS_FWE_AUS);
             float dt_aus = t_aus - t_aus_prev; t_aus_prev = t_aus;
+            float nn_corr = 0.0f; /* Eingriff des Netzes für das CSV, 0 ohne aktive Zapfung */
 
             /* Verbrühschutz bei Überschreiten der Maximaltemperatur */
             if (!hal_get_temp_valid(SENS_FWE_EIN) || !hal_get_temp_valid(SENS_FWE_AUS) ||
@@ -147,7 +148,10 @@ int main(void) {
                 fws_pwm = 0.0f;
                 for (int i = 0; i < DEADTIME_STEPS; i++) hist[i].valid = false;
             }
-            else if (t_aus >= g_cfg.fwe_max_temp) fws_pwm = 0.0f;
+            else if (t_aus >= g_cfg.fwe_max_temp) {
+                fws_pwm = 0.0f;
+                for (int i = 0; i < DEADTIME_STEPS; i++) hist[i].valid = false;
+            }
             else if (flow < FWS_MIN_FLOW_L_MIN && !zirk_on) {
                 /* Ruhezustand ohne Zapfung: Pumpe aus, Totzeit-Historie löschen, gelernte NN-Gewichte sichern */
                 fws_pwm = 0.0f;
@@ -156,6 +160,7 @@ int main(void) {
                 was_tap = false;
             } else if (flow < FWS_MIN_FLOW_L_MIN && zirk_on) {
                 /* Reine Zirkulations-Nachheizung mit sanfter P-Regelung */
+                for (int i = 0; i < DEADTIME_STEPS; i++) hist[i].valid = false; /* sonst lernt die nächste Zapfung mit alten Werten */
                 fws_pwm = (t_aus < t_soll) ? fminf(fmaxf(FWS_ZIRK_PWM_MIN + (t_soll - t_aus) * FWS_ZIRK_P_GAIN, FWS_ZIRK_PWM_MIN), FWS_ZIRK_PWM_MAX) : 0.0f;
             } else {
                 /* Aktive Warmwasserzapfung: physikalische Vorsteuerung + neuronale Netz-Korrektur */
@@ -165,6 +170,7 @@ int main(void) {
                     t_ein / NN_NORM_TEMP_DIV, flow / NN_NORM_FLOW_DIV, dt_aus / NN_NORM_DT_DIV
                 };
                 float nn_out = nn_forward(&nn, in);
+                nn_corr = nn_out - NN_OUT_NEUTRAL;
                 float delta_puf = fmaxf(t_ein - FWS_PUFFER_MIN_BASE_C, FWS_PUFFER_MIN_DELTA_K);
                 float ff = (flow * (t_soll - FWS_COLD_WATER_EST_C)) / (FWS_FF_SCALE_FACTOR * delta_puf);
                 fws_pwm = fminf(fmaxf(ff + (nn_out - NN_OUT_NEUTRAL), 0.0f), 1.0f);
@@ -213,7 +219,7 @@ int main(void) {
             }
             for (int i = 0; i < OUT_COUNT; i++) outputs[i] = hal_get_output_value((uint8_t)i);
 
-            telemetry_update_1s(&g_cfg, t_soll, t_ein, t_aus, hal_get_temp(SENS_FWE_ZIRK), flow, fws_pwm, zirk_on, train_steps,
+            telemetry_update_1s(&g_cfg, t_soll, t_ein, t_aus, hal_get_temp(SENS_FWE_ZIRK), flow, fws_pwm, zirk_on, train_steps, nn_corr,
                 &solar, hal_get_temp(SENS_SOL_KOLL), hal_get_temp(SENS_SOL_VL), hal_get_temp(SENS_SP_KO), hal_get_temp(SENS_SP_KU),
                 hal_get_temp(SENS_SP_R1), hal_get_temp(SENS_SP_R2), &hg1, hal_get_temp(SENS_HG1_VL), hal_get_temp(SENS_HG1_RL),
                 &hg2, hal_get_temp(SENS_HG2_VL), hal_get_temp(SENS_HG2_RL), hal_get_temp(SENS_AUSSEN),

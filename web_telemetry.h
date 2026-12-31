@@ -18,7 +18,7 @@
 void telemetry_init(void);
 void telemetry_update_1s(const SystemConfig *cfg,
                          float t_fwe_soll, float t_fwe_ein, float t_fwe_aus, float t_fwe_zirk,
-                         float flow_l_min, float fws_pwm, bool zirk_on, uint32_t nn_steps,
+                         float flow_l_min, float fws_pwm, bool zirk_on, uint32_t nn_steps, float nn_corr,
                          const SolarController *sol, float t_koll, float t_sol_vl,
                          float t_sp_ko, float t_sp_ku, float t_sp_r1, float t_sp_r2,
                          const HeatingCircuit *hg1, float t_hg1_vl, float t_hg1_rl,

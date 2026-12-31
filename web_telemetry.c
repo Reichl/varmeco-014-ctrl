@@ -38,7 +38,7 @@ void telemetry_init(void) {
 /* Exportiert sekündlich Live-Daten für das Web-Dashboard (/run) und schreibt alle 10s (bzw. bei Zapfung) ins CSV */
 void telemetry_update_1s(const SystemConfig *cfg,
                          float t_fwe_soll, float t_fwe_ein, float t_fwe_aus, float t_fwe_zirk,
-                         float flow_l_min, float fws_pwm, bool zirk_on, uint32_t nn_steps,
+                         float flow_l_min, float fws_pwm, bool zirk_on, uint32_t nn_steps, float nn_corr,
                          const SolarController *sol, float t_koll, float t_sol_vl,
                          float t_sp_ko, float t_sp_ku, float t_sp_r1, float t_sp_r2,
                          const HeatingCircuit *hg1, float t_hg1_vl, float t_hg1_rl,
@@ -142,9 +142,9 @@ void telemetry_update_1s(const SystemConfig *cfg,
         FILE *cfp = fopen(csv_path, "a");
         if (cfp) {
             if (is_new) {
-                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req;VENT_FW;SOL_FG_V;WQ1_FG_V;WQ2_FG_V;HG1_RL;HG2_RL;WQ1_RL;PARTY\n");
+                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req;VENT_FW;SOL_FG_V;WQ1_FG_V;WQ2_FG_V;HG1_RL;HG2_RL;WQ1_RL;PARTY;NN_Korr\n");
             }
-            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d;%d;%d;%d;%d;%.1f;%.1f;%.1f;%d\n",
+            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d;%d;%d;%d;%d;%.1f;%.1f;%.1f;%d;%.2f\n",
                     tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
                     t_aussen, t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f,
                     t_koll, t_sol_vl, t_sp_ko, t_sp_ku, t_sp_r1, t_sp_r2,
@@ -152,7 +152,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
                     t_wq1_vl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request,
                     outputs[OUT_VENT_FW] > 0.5f, outputs[OUT_SOL_FG_V] > 0.5f,
                     outputs[OUT_WQ1_FG_V] > 0.5f, outputs[OUT_WQ2_FG_V] > 0.5f,
-                    t_hg1_rl, t_hg2_rl, t_wq1_rl, party_active());
+                    t_hg1_rl, t_hg2_rl, t_wq1_rl, party_active(), nn_corr * 100.0f);
             fclose(cfp);
             if (is_new) prune_csv_logs();
         }
