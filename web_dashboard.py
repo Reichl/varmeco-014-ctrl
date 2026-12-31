@@ -12,10 +12,10 @@ HTML_PAGE = """<!DOCTYPE html>
 <title>Heizung · Varmeco 014-2</title>
 <style>
   :root { --page:#f4f5f7; --card:#fff; --ink:#191919; --sub:#666; --line:#e7e7e7; --ring:rgba(11,11,11,.09);
-          --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d; }
+          --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --rot:#ec4647; --gelb:#f2a600; --gruen:#008a17; --blau:#257de0; --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d; }
   @media (prefers-color-scheme: dark) {
     :root { --page:#0b0b0b; --card:#191919; --ink:#efefef; --sub:#9c9c9c; --line:#303030; --ring:rgba(255,255,255,.10);
-            --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --crit:#eb6263; }
+            --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --rot:#eb6263; --gelb:#d28e05; --gruen:#0aac23; --blau:#338ced; --crit:#eb6263; }
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--page); color:var(--ink); font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
@@ -130,18 +130,18 @@ function render(d) {
 
 // Diagramme je Anlagenteil, Werte in °C, bis zu 7 Tage
 const CHARTS = [
-  ['Pufferspeicher', [['sp_ku', 'Kuppel'], ['sp_ko', 'Kopf'], ['sp_r1', 'R1'], ['sp_r2', 'R2']]],
-  ['Frischwasser', [['fwe_aus', 'Austritt'], ['fwe_soll', 'Soll'], ['fwe_ein', 'Eintritt'], ['fwe_zirk', 'Zirkulation']]],
-  ['Heizkreis 1', [['hg1_vl', 'Vorlauf'], ['hg1_soll', 'Soll'], ['hg1_rl', 'Rücklauf']]],
-  ['Heizkreis 2', [['hg2_vl', 'Vorlauf'], ['hg2_soll', 'Soll'], ['hg2_rl', 'Rücklauf']]],
-  ['Holzvergaser (WQ1)', [['wq1_vl', 'Vorlauf'], ['wq1_rl', 'Rücklauf']]],
+  ['Pufferspeicher', [['sp_ku', 'Kuppel', 'rot'], ['sp_ko', 'Kopf', 'gelb'], ['sp_r1', 'R1', 'gruen'], ['sp_r2', 'R2', 'blau']]],
+  ['Frischwasser', [['fwe_aus', 'Austritt', 'gelb'], ['fwe_soll', 'Soll', 'gruen'], ['fwe_ein', 'Eintritt', 'rot'], ['fwe_zirk', 'Zirkulation', 'blau']]],
+  ['Heizkreis 1', [['hg1_vl', 'Vorlauf', 'rot'], ['hg1_soll', 'Soll', 'gruen'], ['hg1_rl', 'Rücklauf', 'blau']]],
+  ['Heizkreis 2', [['hg2_vl', 'Vorlauf', 'rot'], ['hg2_soll', 'Soll', 'gruen'], ['hg2_rl', 'Rücklauf', 'blau']]],
+  ['Holzvergaser (WQ1)', [['wq1_vl', 'Vorlauf', 'rot'], ['wq1_rl', 'Rücklauf', 'blau']]],
   ['Solar', [['koll', 'Kollektor'], ['sol_vl', 'Vorlauf']]],
   ['Außentemperatur', [['aussen', 'Außen']]]
 ];
 const GAP_MS = 15 * 60000;
 let history_ = [];
 $('charts').innerHTML = CHARTS.map(([title, series], c) => `<section class="card"><div class="head"><h2>${title}</h2><span class="sub" id="r${c}"></span></div>
-  <div class="legend">${series.map(([, n], i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('')}</div>
+  <div class="legend">${series.map(([, n, f], i) => `<span><i style="background:var(--${f ?? 's' + (i + 1)})"></i>${n}</span>`).join('')}</div>
   <div class="plot"><svg id="c${c}"></svg><div class="tip" id="p${c}"></div></div></section>`).join('');
 const ok = v => v != null && v >= -20 && v <= 104;
 const hhmm = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -168,14 +168,14 @@ function draw(c, hover) {
       if ((W > 420 || n % 2 === 0) && px < W - 30) s += `<text x="${px + 3}" y="${H - 4}">${d.toLocaleDateString('de-DE', { weekday: 'short' })} ${d.getDate()}.</text>`;
     }
   } else s += `<text x="${L}" y="${H - 4}">${hhmm(t0)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${hhmm(t1)}</text>`;
-  series.forEach(([k], n) => {
+  series.forEach(([k, , f], n) => {
     let path = '', prev = null;
     rows.forEach(r => {
       if (!ok(r[k])) { prev = null; return; }
       path += `${prev !== null && r.ms - prev <= GAP_MS ? 'L' : 'M'}${x(r.ms).toFixed(1)} ${y(r[k]).toFixed(1)}`;
       prev = r.ms;
     });
-    s += `<path d="${path}" fill="none" stroke="var(--s${n + 1})" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s += `<path d="${path}" fill="none" stroke="var(--${f ?? 's' + (n + 1)})" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
   });
   const tip = $('p' + c);
   if (hover != null) {
