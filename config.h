@@ -169,7 +169,7 @@ typedef struct {
 #define DEF_WQ1_EXCESS_OFF_C     80.0f
 #define DEF_WQ1_LOCK_MIN         60
 #define DEF_WQ1_MIN_KU_C         40.0f
-#define DEF_WQ1_MIN_R1_C         40.0f
+#define DEF_WQ1_MIN_R1_C         35.0f
 
 
 /* Initialisierung sowie absturzsicheres Laden/Speichern der Systemkonfiguration */
