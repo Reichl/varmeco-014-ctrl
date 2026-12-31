@@ -18,6 +18,11 @@
 #define FWS_PUFFER_MIN_DELTA_K  5.0f    // Mindest-Temperaturhub gegen Division durch 0
 #define FWS_FF_SCALE_FACTOR     25.0f   // Hydraulischer Skalierungsfaktor Vorsteuerung
 #define FWS_NN_LEARN_MIN_DIFF_K 3.0f    // Min. Puffer-Uebertemperatur fuer NN-Training
+#define FWS_KP                  0.02f   // Rückführung: Pumpenanteil je K Abweichung
+#define FWS_KI                  0.005f  // Rückführung: Zuwachs je K Abweichung und Sekunde
+#define FWS_I_MIN               -0.30f  // Grenzen des aufsummierten Anteils
+#define FWS_I_MAX               0.80f
+#define FWS_PI_REF_DELTA_K      30.0f   // Bei heißerem Puffer wird die Rückführung entsprechend schwächer
 #define FWS_NN_MAX_RISE_K       10.0f    // Schneller Ruecklaufanstieg fuer Zirk-Stopp
 
 /* Skalierungs- und Initialisierungsparameter für das neuronale Netz (Eingänge auf ~0..1 normiert) */

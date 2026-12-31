@@ -94,6 +94,8 @@ int main(void) {
     int tick_ctrl = 0;
     bool tapping = false;
     float dt_aus = 0.0f, nn_corr = 0.0f, nn_in[INPUT_NODES] = {0};
+    float fws_i = 0.0f;               /* aufsummierter Anteil der Rückführung während einer Zapfung */
+    uint64_t last_ctrl_ns = get_time_ns();
 
     /* 4. Hauptregelschleife im 10-ms-Raster */
     while (g_running) {
@@ -137,6 +139,9 @@ int main(void) {
             float flow = g_flow_l_min, t_ein = hal_get_temp(SENS_FWE_EIN), t_aus = hal_get_temp(SENS_FWE_AUS);
             tapping = false;
             nn_corr = 0.0f;
+            uint64_t now_ns = get_time_ns();
+            float ctrl_dt = fminf((float)(now_ns - last_ctrl_ns) / 1e9f, 0.1f);
+            last_ctrl_ns = now_ns;
 
             /* Verbrühschutz bei Überschreiten der Maximaltemperatur */
             if (!hal_get_temp_valid(SENS_FWE_EIN) || !hal_get_temp_valid(SENS_FWE_AUS) ||
@@ -172,8 +177,15 @@ int main(void) {
                 nn_corr = nn_out - NN_OUT_NEUTRAL;
                 float delta_puf = fmaxf(t_ein - FWS_PUFFER_MIN_BASE_C, FWS_PUFFER_MIN_DELTA_K);
                 float ff = (flow * (t_soll - FWS_COLD_WATER_EST_C)) / (FWS_FF_SCALE_FACTOR * delta_puf);
-                fws_pwm = fminf(fmaxf(ff + nn_corr, 0.0f), 1.0f);
+                /* Rückführung: zu kaltes Wasser erhöht die Pumpenleistung, auch wenn das Netz nicht lernt */
+                float err = t_soll - t_aus;
+                float gain = fminf(FWS_PI_REF_DELTA_K / delta_puf, 1.0f);
+                float out = ff + nn_corr + gain * FWS_KP * err + fws_i;
+                if ((out < 1.0f || err < 0.0f) && (out > 0.0f || err > 0.0f)) /* am Anschlag nicht weiter aufsummieren */
+                    fws_i = fminf(fmaxf(fws_i + gain * FWS_KI * err * ctrl_dt, FWS_I_MIN), FWS_I_MAX);
+                fws_pwm = fminf(fmaxf(out, 0.0f), 1.0f);
             }
+            if (!tapping) fws_i = 0.0f;
             hal_set_ssr_duty(SSR_PUMP_FW, fws_pwm);
         }
 
