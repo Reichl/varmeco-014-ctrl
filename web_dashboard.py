@@ -32,7 +32,7 @@ HTML_PAGE = """<!DOCTYPE html>
   .grid { display:grid; gap:12px; margin-bottom:12px; }
   .tiles { grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); }
   .cards { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
-  .charts { grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr)); }
+  .charts { grid-template-columns:minmax(0,1fr); }
   .card { background:var(--card); border:1px solid var(--ring); border-radius:14px; padding:14px 16px; min-width:0; }
   .big { font-size:2.5rem; font-weight:650; line-height:1.15; margin:4px 0 2px; }
   .big small { font-size:1.1rem; color:var(--sub); font-weight:500; margin-left:3px; }
