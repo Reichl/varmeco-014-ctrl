@@ -178,7 +178,8 @@ int main(void) {
                 float delta_puf = fmaxf(t_ein - FWS_PUFFER_MIN_BASE_C, FWS_PUFFER_MIN_DELTA_K);
                 float ff = (flow * (t_soll - FWS_COLD_WATER_EST_C)) / (FWS_FF_SCALE_FACTOR * delta_puf);
                 /* Rückführung: zu kaltes Wasser erhöht die Pumpenleistung, auch wenn das Netz nicht lernt */
-                float err = t_soll - t_aus;
+                /* Regelziel nie höher als erreichbar, sonst läuft die Pumpe auf 100 % und durchmischt den Puffer */
+                float err = fminf(t_soll, t_ein - FWS_WT_APPROACH_K) - t_aus;
                 float gain = fminf(FWS_PI_REF_DELTA_K / delta_puf, 1.0f);
                 float out = ff + nn_corr + gain * FWS_KP * err + fws_i;
                 if ((out < 1.0f || err < 0.0f) && (out > 0.0f || err > 0.0f)) /* am Anschlag nicht weiter aufsummieren */

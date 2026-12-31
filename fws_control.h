@@ -23,6 +23,7 @@
 #define FWS_I_MIN               -0.30f  // Grenzen des aufsummierten Anteils
 #define FWS_I_MAX               0.80f
 #define FWS_PI_REF_DELTA_K      30.0f   // Bei heißerem Puffer wird die Rückführung entsprechend schwächer
+#define FWS_WT_APPROACH_K       3.5f    // So nah kommt der Wärmetauscher an die Puffertemperatur heran
 #define FWS_NN_MAX_RISE_K       10.0f    // Schneller Ruecklaufanstieg fuer Zirk-Stopp
 
 /* Skalierungs- und Initialisierungsparameter für das neuronale Netz (Eingänge auf ~0..1 normiert) */
