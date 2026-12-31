@@ -248,6 +248,7 @@ void* ssr_pwm_thread(void* arg) {
     enum gpiod_line_value last_vals[SSR_COUNT];
     for (int i = 0; i < SSR_COUNT; i++) last_vals[i] = GPIOD_LINE_VALUE_INACTIVE;
     bool last_fw_vent = false, last_sol_vent = false, last_zr = false;
+    float fw_acc = 1.0f; /* Impulsverteilung der Frischwasserpumpe; 1.0 = erster Schritt sofort EIN */
 
     while (g_running) {
         for (int w = 0; w < 50 && g_running; w++) {
@@ -260,7 +261,18 @@ void* ssr_pwm_thread(void* arg) {
                 bool on;
                 if (s_ssr_is_pump[ch]) {
                     if (d > 0.01f && d < 0.15f) d = 0.15f; /* Mindestdrehzahl-Schutz gegen Festlaufen */
-                    on = d > 0.01f && thr < d;
+                    if (ch == SSR_PUMP_FW) {
+                        /* Gleichmäßig verteilte 20-ms-Impulse statt eines Blocks je Sekunde: neue Werte wirken sofort */
+                        on = false;
+                        if (d > 0.01f) {
+                            fw_acc += d;
+                            if (fw_acc >= 1.0f) { fw_acc -= 1.0f; on = true; }
+                        } else {
+                            fw_acc = 1.0f;
+                        }
+                    } else {
+                        on = d > 0.01f && thr < d;
+                    }
                 } else {
                     on = valve_state(s_ssr_map[ch]);
                 }
