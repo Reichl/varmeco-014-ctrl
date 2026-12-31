@@ -181,12 +181,15 @@ int main(void) {
                 /* Regelziel nie höher als erreichbar, sonst läuft die Pumpe auf 100 % und durchmischt den Puffer */
                 float err = fminf(t_soll, t_ein - FWS_WT_APPROACH_K) - t_aus;
                 /* Bei kleinem Durchfluss kommt die Antwort später am Fühler an: entsprechend sanfter regeln */
-                float gain = fminf(FWS_PI_REF_DELTA_K / delta_puf, 1.0f) *
-                             fminf(fmaxf(flow / FWS_GAIN_REF_FLOW, FWS_GAIN_MIN), 1.0f);
+                float buf_gain = fminf(FWS_PI_REF_DELTA_K / delta_puf, 1.0f);
+                float gain = buf_gain * fminf(fmaxf(flow / FWS_GAIN_REF_FLOW, FWS_GAIN_MIN), 1.0f);
+                /* Aufsummieren: beim Aufheizen abwarten, solange die Temperatur schon steigt; zu heiß rasch abbauen */
+                float gain_i = (err < 0.0f) ? buf_gain : (dt_aus > FWS_RISE_HOLD_K_S ? 0.0f : gain);
                 float out = ff + nn_corr + gain * FWS_KP * err + fws_i;
                 if ((out < 1.0f || err < 0.0f) && (out > 0.0f || err > 0.0f)) /* am Anschlag nicht weiter aufsummieren */
-                    fws_i = fminf(fmaxf(fws_i + gain * FWS_KI * err * ctrl_dt, FWS_I_MIN), FWS_I_MAX);
+                    fws_i = fminf(fmaxf(fws_i + gain_i * FWS_KI * err * ctrl_dt, FWS_I_MIN), FWS_I_MAX);
                 fws_pwm = fminf(fmaxf(out, 0.0f), 1.0f);
+                if (t_aus > t_soll + FWS_OVERSHOOT_OFF_K) fws_pwm = 0.0f;
             }
             if (!tapping) fws_i = 0.0f;
             hal_set_ssr_duty(SSR_PUMP_FW, fws_pwm);
