@@ -4552,6 +4552,119 @@
 				)
 			)
 		)
+		(symbol "Custom:PNP_SOT23"
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+		(property "Reference" "Q"
+			(at 0 5.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "PNP_SOT23"
+			(at 0 -7.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+			(symbol "PNP_SOT23_1_1"
+				(pin passive line
+					(at 0 -5.08 90)
+					(length 2.54)
+					(name "B")
+					(number "1")
+				)
+				(pin passive line
+					(at -7.62 0 0)
+					(length 5.08)
+					(name "E")
+					(number "2")
+				)
+				(pin passive line
+					(at 7.62 0 180)
+					(length 5.08)
+					(name "C")
+					(number "3")
+				)
+				(polyline
+					(pts
+						(xy 0 -2.54) (xy 0 -1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -3.81 -1.27) (xy 3.81 -1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -2.54 0) (xy -1.27 -1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 2.54 0) (xy 1.27 -1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -2.03 -1.27) (xy -1.52 -0.51)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -1.27 -1.27) (xy -2.03 -1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+		)
 	)
 	(text "NETZTEIL 230 VAC / 5 VDC"
 		(exclude_from_sim no)
@@ -14933,6 +15046,494 @@
 			(justify left)
 		)
 		(uuid "80b03cf6-16ee-4ab0-9dbe-7bfaab501a1b")
+	)
+	(no_connect
+		(at 44.45 115.57)
+		(uuid "c408ee41-2029-47e8-9f7e-93731ee0955e")
+	)
+	(no_connect
+		(at 24.13 118.11)
+		(uuid "d934b864-49c4-4172-ac6c-d880384302c0")
+	)
+	(no_connect
+		(at 44.45 118.11)
+		(uuid "1ebff927-28bb-4dea-a690-aeb5cf1d0ede")
+	)
+	(no_connect
+		(at 24.13 133.35)
+		(uuid "8f4bd23a-8053-479a-80b4-e65ca1154ede")
+	)
+	(no_connect
+		(at 45.72 251.46)
+		(uuid "f73bfc3d-9ac5-4870-888d-31694edb7075")
+	)
+	(no_connect
+		(at 45.72 243.84)
+		(uuid "c5ad6ded-a4e8-4f39-995f-add529019053")
+	)
+	(no_connect
+		(at 45.72 236.22)
+		(uuid "572f21c3-9d2b-4fc5-bffc-e3b2e79ed6b5")
+	)
+	(no_connect
+		(at 91.44 196.85)
+		(uuid "1f70a733-3a9f-4c17-97f0-efa29a05a846")
+	)
+	(no_connect
+		(at 91.44 199.39)
+		(uuid "8aed3bec-913c-436a-bbc9-9263dbe69cb7")
+	)
+	(no_connect
+		(at 24.13 52.07)
+		(uuid "9aeaafb2-327a-4175-abc2-849980143453")
+	)
+	(no_connect
+		(at 44.45 52.07)
+		(uuid "b11efc2c-55ca-4573-b856-fc3ea9cfbd39")
+	)
+	(no_connect
+		(at 24.13 54.61)
+		(uuid "021ff2f5-7b46-4c00-9537-29a12fdf8a6b")
+	)
+	(no_connect
+		(at 44.45 54.61)
+		(uuid "bd79a115-9bb5-4709-b0c8-ddd4217e7c44")
+	)
+	(global_label "BL_CTRL"
+		(shape passive)
+		(at 71.12 196.85 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "90f19e4c-66c7-4e75-9d58-ccd4d30eda81")
+	)
+	(text "LCD-HINTERGRUNDBELEUCHTUNG (RS-0505S ein/aus)"
+		(exclude_from_sim no)
+		(at 320.04 116.84 0)
+		(effects
+			(font
+				(size 1.8 1.8)
+			)
+			(justify left)
+		)
+		(uuid "495d03d7-9d9a-4014-8bef-661d6915c00b")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 337.82 132.08 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "612bbc18-b5f9-4646-8b73-f0677a058438")
+		(property "Reference" "R_BL_B"
+			(at 337.82 128.27 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "4.7k"
+			(at 337.82 135.89 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+			(at 337.82 132.08 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 337.82 132.08 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "09023343-208c-4689-984e-a9d1c5078ce9")
+		)
+		(pin "2"
+			(uuid "5d6a7834-2a22-409f-9b94-de363aed9193")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "R_BL_B")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "LCD_BL"
+		(shape passive)
+		(at 334.01 132.08 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "98ee6062-03ea-4ebd-b896-b8685f92ea88")
+	)
+	(global_label "BL_BASE"
+		(shape passive)
+		(at 341.63 132.08 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "8fbd8c14-a590-4b5f-ad64-f5cddedb93ce")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 337.82 147.32 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "d41ae936-3cb1-46c0-b3ea-05fc24c793fa")
+		(property "Reference" "R_BL_PU"
+			(at 337.82 143.51 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "10k"
+			(at 337.82 151.13 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+			(at 337.82 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 337.82 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bcdc2c4f-3786-4920-ab95-7da0e84e4ef3")
+		)
+		(pin "2"
+			(uuid "92ff1366-aed0-4a57-b64c-11cd24dad537")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "R_BL_PU")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "VCC_5V"
+		(shape passive)
+		(at 334.01 147.32 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "3f1f7180-4290-4728-ad99-52fc982fab4c")
+	)
+	(global_label "BL_BASE"
+		(shape passive)
+		(at 341.63 147.32 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "307887be-a3eb-4d8a-befc-9136ec8c2425")
+	)
+	(symbol
+		(lib_id "Custom:PNP_SOT23")
+		(at 368.3 132.08 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "efaedd81-0188-4aeb-9b1d-7d3a88995217")
+		(property "Reference" "Q4"
+			(at 368.3 124.46 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "BC857"
+			(at 368.3 139.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+			(at 368.3 132.08 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 368.3 132.08 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "cd692e51-9b8b-4ab1-9912-526e70868284")
+		)
+		(pin "2"
+			(uuid "e53fdaad-4d50-4ef9-af64-d17fb9686fd3")
+		)
+		(pin "3"
+			(uuid "d623180e-95fd-4a53-a743-284e7e0b8e3f")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "Q4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "VCC_5V"
+		(shape passive)
+		(at 360.68 132.08 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "531b82ab-24bf-48bb-bace-812f3d60b572")
+	)
+	(global_label "BL_COL"
+		(shape passive)
+		(at 375.92 132.08 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "69202fe4-76a1-47da-82b7-df4676e5813b")
+	)
+	(global_label "BL_BASE"
+		(shape passive)
+		(at 368.3 137.16 270)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "c7d3f558-6552-4cca-8684-913aa4408ccc")
+	)
+	(symbol
+		(lib_id "Custom:D")
+		(at 363.22 154.94 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "b1e32967-bc7e-4476-b290-5f6aa62eeab7")
+		(property "Reference" "D10"
+			(at 363.22 151.13 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1N4148"
+			(at 363.22 158.75 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal"
+			(at 363.22 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 363.22 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "05ad1633-c86c-48f8-920e-d3565487cd2c")
+		)
+		(pin "2"
+			(uuid "4b98eb0a-a5d3-4a2d-a90b-d319a7407fa0")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "D10")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "BL_COL"
+		(shape passive)
+		(at 359.41 154.94 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "39aad6b9-1cc7-40dd-ac6b-c46bdcffbe24")
+	)
+	(global_label "BL_D"
+		(shape passive)
+		(at 367.03 154.94 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "47d6df49-b08c-4718-b0bf-1f8dc432ee6b")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 363.22 167.64 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "864fcd8f-b8d0-498f-8d17-60db434888c2")
+		(property "Reference" "R_BL_CTRL"
+			(at 363.22 163.83 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "68R"
+			(at 363.22 171.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+			(at 363.22 167.64 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 363.22 167.64 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "763f8f7d-7a26-4ef7-b86b-ff402b7b30e8")
+		)
+		(pin "2"
+			(uuid "768050b9-f502-4421-98df-244dd5f385a7")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "R_BL_CTRL")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "BL_D"
+		(shape passive)
+		(at 359.41 167.64 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "d611577c-08dc-4246-a6ff-e126b7e1bc9f")
+	)
+	(global_label "BL_CTRL"
+		(shape passive)
+		(at 367.03 167.64 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "3cf1e60c-24db-4809-b85b-4b66384a648f")
 	)
 	(sheet_instances
 		(path "/"
