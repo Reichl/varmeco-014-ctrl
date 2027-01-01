@@ -59,6 +59,12 @@ static inline bool apply_man_bool(OutputChannel ch, bool auto_on) {
     return (g_cfg.manual_mode[ch] == MAN_ON);
 }
 
+/* Kleinste Leistung, mit der eine laufende Pumpe angesteuert wird (Schutz gegen Festlaufen).
+ * Für die Frischwasserpumpe am LCD einstellbar, weil kleine Zapfungen weniger als 15 % brauchen. */
+static inline float pump_min_duty(SsrChannel ch) {
+    return (ch == SSR_PUMP_FW) ? (float)g_fw_pump_min_pct / 100.0f : 0.15f;
+}
+
 /* Pumpe läuft, wenn ihr wirksames Tastverhältnis (Automatik oder Hand) über 1 % liegt */
 static inline bool pump_running(SsrChannel ch) {
     return apply_man_duty(s_ssr_map[ch], s_ssr_duty[ch]) > 0.01f;
@@ -121,7 +127,7 @@ float hal_get_output_value(uint8_t output_id) {
 
     float value = apply_man_duty((OutputChannel)output_id, s_ssr_duty[ch]);
     if (s_ssr_is_pump[ch]) {
-        if (value > 0.01f && value < 0.15f) value = 0.15f;
+        if (value > 0.01f && value < pump_min_duty(ch)) value = pump_min_duty(ch);
         return value;
     }
     return apply_man_bool((OutputChannel)output_id, value > 0.01f) ? 1.0f : 0.0f;
@@ -259,7 +265,8 @@ void* ssr_pwm_thread(void* arg) {
                 float d = apply_man_duty(s_ssr_map[ch], s_ssr_duty[ch]);
                 bool on;
                 if (s_ssr_is_pump[ch]) {
-                    if (d > 0.01f && d < 0.15f) d = 0.15f; /* Mindestdrehzahl-Schutz gegen Festlaufen */
+                    float d_min = pump_min_duty((SsrChannel)ch);
+                    if (d > 0.01f && d < d_min) d = d_min; /* Mindestdrehzahl-Schutz gegen Festlaufen */
                     on = d > 0.01f && thr < d;
                 } else {
                     on = valve_state(s_ssr_map[ch]);

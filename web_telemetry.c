@@ -132,7 +132,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
 
     // 2. Alle 10 Sekunden (oder sofort beim Warmwasserzapfen): Zeile in Tages-CSV anhaengen
     static int csv_tick = 0;
-    if (++csv_tick >= 10 || flow_l_min > 0.5f) {
+    if (++csv_tick >= 10 || flow_l_min >= 0.2f) {
         csv_tick = 0;
         char csv_path[128];
         snprintf(csv_path, sizeof(csv_path), "%s/varmeco_%04d-%02d-%02d.csv",
@@ -142,9 +142,9 @@ void telemetry_update_1s(const SystemConfig *cfg,
         FILE *cfp = fopen(csv_path, "a");
         if (cfp) {
             if (is_new) {
-                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req;VENT_FW;SOL_FG_V;WQ1_FG_V;WQ2_FG_V;HG1_RL;HG2_RL;WQ1_RL;PARTY;NN_Korr\n");
+                fprintf(cfp, "Zeit;Aussen;FWE_Soll;FWE_Ein;FWE_Aus;FWE_Zirk;Flow;FWS_PWM;Koll;SOL_VL;SP_KO;SP_KU;SP_R1;SP_R2;HG1_Soll;HG1_VL;HG2_Soll;HG2_VL;WQ1_VL;WQ1_PWM;WQ2_Req;VENT_FW;SOL_FG_V;WQ1_FG_V;WQ2_FG_V;HG1_RL;HG2_RL;WQ1_RL;PARTY;NN_Korr;FWS_PWM_IST\n");
             }
-            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d;%d;%d;%d;%d;%.1f;%.1f;%.1f;%d;%.2f\n",
+            fprintf(cfp, "%02d:%02d:%02d;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.1f;%.0f;%d;%d;%d;%d;%d;%.1f;%.1f;%.1f;%d;%.2f;%.0f\n",
                     tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
                     t_aussen, t_fwe_soll, t_fwe_ein, t_fwe_aus, t_fwe_zirk, flow_l_min, fws_pwm * 100.0f,
                     t_koll, t_sol_vl, t_sp_ko, t_sp_ku, t_sp_r1, t_sp_r2,
@@ -152,7 +152,8 @@ void telemetry_update_1s(const SystemConfig *cfg,
                     t_wq1_vl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request,
                     outputs[OUT_VENT_FW] > 0.5f, outputs[OUT_SOL_FG_V] > 0.5f,
                     outputs[OUT_WQ1_FG_V] > 0.5f, outputs[OUT_WQ2_FG_V] > 0.5f,
-                    t_hg1_rl, t_hg2_rl, t_wq1_rl, party_active(), nn_corr * 100.0f);
+                    t_hg1_rl, t_hg2_rl, t_wq1_rl, party_active(), nn_corr * 100.0f,
+                    outputs[OUT_PUMP_FW] * 100.0f); /* wirklich ausgegeben, mit Mindestleistung */
             fclose(cfp);
             if (is_new) prune_csv_logs();
         }

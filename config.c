@@ -87,9 +87,29 @@ void config_set_defaults(SystemConfig *cfg) {
     }
 }
 
+uint16_t g_fw_pump_min_pct = DEF_FW_PUMP_MIN_PCT;
+
+static void fw_pump_min_load(void) {
+    FILE *fp = fopen(FW_PUMP_MIN_FILE, "r");
+    if (!fp) return;
+    unsigned v = 0;
+    if (fscanf(fp, "%u", &v) == 1 && v >= FW_PUMP_MIN_LOW_PCT && v <= FW_PUMP_MIN_HIGH_PCT)
+        g_fw_pump_min_pct = (uint16_t)v;
+    fclose(fp);
+}
+
+static void fw_pump_min_save(void) {
+    FILE *fp = fopen(FW_PUMP_MIN_FILE, "w");
+    if (!fp) return;
+    fprintf(fp, "%u\n", (unsigned)g_fw_pump_min_pct);
+    fflush(fp); fsync(fileno(fp));
+    fclose(fp);
+}
+
 /* Speichert die Konfiguration atomar (erst in .tmp schreiben, fsync auf Flash, dann umbenennen) */
 bool config_save(const SystemConfig *cfg) {
     mkdir("/var/lib/varmeco_ctrl", 0755);
+    fw_pump_min_save();
     FILE *fp = fopen(CONFIG_TMP_FILE, "wb");
     if (!fp) return false;
 
@@ -108,6 +128,7 @@ bool config_save(const SystemConfig *cfg) {
 
 /* Lädt die gespeicherte Konfiguration; bei fehlender/defekter Datei oder Versionssprung greifen Werkseinstellungen */
 bool config_load(SystemConfig *cfg) {
+    fw_pump_min_load();
     FILE *fp = fopen(CONFIG_FILE, "rb");
     if (!fp) { config_set_defaults(cfg); return false; }
     ConfigHeader hdr;

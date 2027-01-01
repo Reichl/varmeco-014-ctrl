@@ -33,6 +33,7 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
 
     // 2. FWS, Solar & HV (Scan S. 7-21)
     ADD_F("FWE Std-Soll", &cfg->fwe_t_soll_default, 30.0f, 60.0f, 0.5f);
+    ADD_U("FW Pumpe Min %", &g_fw_pump_min_pct, FW_PUMP_MIN_LOW_PCT, FW_PUMP_MIN_HIGH_PCT, 1);
     ADD_F("Zirk Diff-Aus", &cfg->zirk_stop_hyst_k, 2.0f, 15.0f, 0.5f);
     ADD_U("Zirk Lauf (s)", &cfg->zirk_run_time_s, 30, 600, 15);
     ADD_F("Solar dT-Ein", &cfg->sol_dt_on, 4.0f, 20.0f, 0.5f); ADD_F("Solar dT-Aus", &cfg->sol_dt_off, 2.0f, 15.0f, 0.5f);

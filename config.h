@@ -189,6 +189,14 @@ void     party_set(bool on);          /* EIN startet die Zeit (g_party_hours) ne
 bool     party_active(void);
 uint32_t party_remaining_s(void);
 
+/* Kleinste Leistung der Frischwasserpumpe in Prozent (die anderen Pumpen bleiben bei 15 %).
+ * Liegt in einer eigenen Datei, damit SystemConfig gleich bleibt und gespeicherte Einstellungen nicht verloren gehen. */
+#define FW_PUMP_MIN_FILE     "/var/lib/varmeco_ctrl/fw_pump_min"
+#define DEF_FW_PUMP_MIN_PCT  15
+#define FW_PUMP_MIN_LOW_PCT  2
+#define FW_PUMP_MIN_HIGH_PCT 30
+extern uint16_t g_fw_pump_min_pct;
+
 bool config_wq1_window_active(const SystemConfig *cfg, int weekday, int minute_of_day);
 
 #endif // CONFIG_H
