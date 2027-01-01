@@ -11269,7 +11269,7 @@
 					(size 1.27 1.27)
 				) (justify left))
 		)
-		(property "Value" "100nF_Filter"
+		(property "Value" "10nF_Filter"
 			(at 395.732 82.55 0)
 			(show_name no)
 			(do_not_autoplace no)
