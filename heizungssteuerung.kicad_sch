@@ -4149,6 +4149,42 @@
 						)
 					)
 				)
+(pin passive line
+					(at -10.16 16.51 0)
+					(length 2.54)
+					(name "~{INT}"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "32"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+(pin passive line
+					(at 2.54 -34.29 90)
+					(length 2.54)
+					(name "EP"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "33"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
 			)
 			(embedded_fonts no)
 		)
@@ -14298,6 +14334,12 @@
 		(pin "25"
 			(uuid "bcf50c0e-00b9-4b49-bd9b-a4fd8ca640ab")
 		)
+		(pin "32"
+			(uuid "6e354cb7-28a6-4574-887a-78696e5a7d21")
+		)
+		(pin "33"
+			(uuid "df4334da-46d5-4ec4-bba2-a6815b5e4961")
+		)
 		(instances
 			(project "heizungssteuerung"
 				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
@@ -16519,6 +16561,21 @@
 			(justify right)
 		)
 		(uuid "119f776f-dab2-4e5b-8b6e-a287050c67e5")
+	)
+	(no_connect
+		(at 111.76 49.53)
+		(uuid "bdb32aaa-7d27-4b92-bd38-23a277f43a97")
+	)
+	(global_label "GND"
+		(shape passive)
+		(at 124.46 100.33 270)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "68de6e38-4bf7-45fd-b1d2-98ce44ecac95")
 	)
 	(sheet_instances
 		(path "/"
