@@ -443,7 +443,7 @@
 						(type background)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -10.16 1.27 0)
 					(length 2.54)
 					(name "P1_VCC_ISO"
@@ -461,7 +461,7 @@
 						)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -10.16 -1.27 0)
 					(length 2.54)
 					(name "P2_GND_ISO"
@@ -2455,7 +2455,7 @@
 						(type background)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -10.16 1.27 0)
 					(length 2.54)
 					(name "AC/N"
@@ -2473,7 +2473,7 @@
 						)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -10.16 -1.27 0)
 					(length 2.54)
 					(name "AC/L"
