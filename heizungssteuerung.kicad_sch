@@ -16577,6 +16577,72 @@
 		)
 		(uuid "68de6e38-4bf7-45fd-b1d2-98ce44ecac95")
 	)
+	(global_label "AC_OUT1"
+		(shape passive)
+		(at 201.93 107.95 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "bc88926f-5c74-4c49-ad0d-222ba929d209")
+	)
+	(global_label "AC_LED1"
+		(shape passive)
+		(at 234.95 107.95 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "2562c4e0-9baf-4572-adf4-29d86ba7f567")
+	)
+	(global_label "AC_OUT2"
+		(shape passive)
+		(at 201.93 138.43 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "d9f5dcd8-fbe6-4ba7-ab82-31602b3e019e")
+	)
+	(global_label "AC_LED2"
+		(shape passive)
+		(at 234.95 123.19 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "225f4134-c662-420d-a6b8-a3b33e33b8f9")
+	)
+	(global_label "AC_OUT3"
+		(shape passive)
+		(at 201.93 168.91 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "e1fa1058-b9d0-418f-8add-eecc3b0bdeec")
+	)
+	(global_label "AC_LED3"
+		(shape passive)
+		(at 234.95 139.7 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "3aabedd3-cba3-4480-85fd-9621d28b17e7")
+	)
 	(sheet_instances
 		(path "/"
 			(page "1")

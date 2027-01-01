@@ -1,0 +1,7 @@
+(version 1)
+(rule "230V zu Kleinspannung"
+  (constraint clearance (min 5.5mm))
+  (condition "(A.NetClass == 'Netz' || A.NetClass == 'NetzLED') && B.NetClass != 'Netz' && B.NetClass != 'NetzLED' && !B.memberOfFootprint('J_PHX1')"))
+(rule "Phase gegen andere Netzpotentiale"
+  (constraint clearance (min 2.5mm))
+  (condition "(A.NetName == 'L-220V' || A.NetName == 'AC_OUT*') && (B.NetClass == 'Netz' || B.NetClass == 'NetzLED') && A.NetName != B.NetName"))
