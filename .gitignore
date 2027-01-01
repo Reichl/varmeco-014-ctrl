@@ -3,3 +3,11 @@ varmeco_ctrl
 *.bin
 *.tmp
 *.tar.gz
+
+# KiCad: lokale Einstellungen und Sicherungen
+*.kicad_prl
+*-backups/
+fp-info-cache
+~*.lck
+_autosave-*
+*-bak
