@@ -16365,7 +16365,7 @@
 		(on_board yes)
 		(dnp no)
 		(uuid "bfb98c6c-c1fb-459b-8d1d-512217ef0d88")
-		(property "Reference" "R_PE"
+		(property "Reference" "R_PE1"
 			(at 337.82 186.69 0)
 			(effects
 				(font
@@ -16408,7 +16408,7 @@
 		(instances
 			(project "heizungssteuerung"
 				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
-					(reference "R_PE")
+					(reference "R_PE1")
 					(unit 1)
 				)
 			)
