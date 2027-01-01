@@ -140,7 +140,7 @@ typedef struct {
 #define DEF_HG1_MIN_VL_C         20.0f
 #define DEF_HG1_MAX_VL_C         40.0f
 #define DEF_HG1_SUMMER_OFF_C     18.0f
-#define DEF_HG1_PMIN             0.40f
+#define DEF_HG1_PMIN             1.00f
 #define DEF_HG1_PMAX             1.00f
 #define DEF_HG1_MIXER_GAIN       1.0f
 

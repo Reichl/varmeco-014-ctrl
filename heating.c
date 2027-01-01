@@ -21,6 +21,7 @@ void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_r
         /* Bei neu erkanntem Fehler den Mischer einmal für die volle Laufzeit zufahren, auch direkt nach dem Start */
         if (!hc->vl_fault) { hc->vl_fault = true; hc->close_timer_s = HG_MIXER_CLOSE_TIME_S; }
         hc->active = false; hc->target_vl = 0.0f; hc->pump_pwm = 0.0f;
+        hc->mix_valid = false; hc->pulse_timer_s = 0;
         hc->mixer_dir = (hc->close_timer_s > 0) ? (--hc->close_timer_s, -1) : 0;
         hw_set_hg_pump_pwm(hc->id, 0.0f); hw_set_hg_mixer(hc->id, hc->mixer_dir);
         return;
@@ -38,6 +39,7 @@ void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_r
     /* 3. Heizkreis inaktiv: Pumpe aus und Mischer für die definierte Laufzeit (120 s) komplett zufahren */
     if (!hc->active) {
         hc->target_vl = 0.0f; hc->pump_pwm = 0.0f;
+        hc->mix_valid = false; hc->pulse_timer_s = 0;
         hw_set_hg_pump_pwm(hc->id, 0.0f);
         hc->mixer_dir = (hc->close_timer_s > 0) ? (--hc->close_timer_s, -1) : 0;
         hw_set_hg_mixer(hc->id, hc->mixer_dir);
@@ -59,15 +61,28 @@ void heating_update_1s(HeatingCircuit *hc, float t_aussen, float t_vl, float t_r
     hc->pump_pwm = hc->pmin + ratio * (hc->pmax - hc->pmin);
     hw_set_hg_pump_pwm(hc->id, hc->pump_pwm);
 
-    /* 6. Proportionaler 3-Punkt-Mischerregler mit Totzone (+/- 0,8 K) und 10s-Puls-Pause-Modulation */
+    /* 6. 3-Punkt-Mischer als PI-Schrittregler: je Zyklus eine Laufzeit aus Änderung und Größe der Abweichung.
+     * Die Rücknahme bei sich nähernder Temperatur verhindert das Schwingen bei träger Strecke (wenig Durchfluss). */
     float err = hc->target_vl - t_vl;
-    if (fabsf(err) <= HG_MIXER_DEADBAND_K) {
-        hc->mixer_dir = 0; hc->pulse_timer_s = 0;
-    } else {
-        float pct = fabsf(err) * 2.0f * hc->mixer_gain;
-        int pulse_s = (int)clampf(pct / (float)HG_MIXER_CYCLE_S, HG_MIXER_MIN_PULSE_S, (float)HG_MIXER_CYCLE_S);
-        hc->mixer_dir = (hc->pulse_timer_s < pulse_s) ? ((err > 0.0f) ? 1 : -1) : 0;
-        hc->pulse_timer_s = (hc->pulse_timer_s + 1) % HG_MIXER_CYCLE_S;
+    if (hc->pulse_timer_s == 0) {
+        if (!hc->mix_valid) { hc->err_prev = err; hc->move_acc = 0.0f; hc->mix_valid = true; }
+        float err_i = (fabsf(err) <= HG_MIXER_DEADBAND_K) ? 0.0f : err;
+        float move = hc->mixer_gain * HG_MIXER_KP_S_PER_K *
+                     ((err - hc->err_prev) + err_i * (float)HG_MIXER_CYCLE_S / HG_MIXER_TN_S);
+        hc->err_prev = err;
+        /* kleine Schritte sammeln, gestellt wird erst ab 1 s; höchstens der halbe Zyklus */
+        hc->move_acc = clampf(hc->move_acc + move, -HG_MIXER_CYCLE_S / 2, HG_MIXER_CYCLE_S / 2);
+        hc->move_s = (int)hc->move_acc;
+        hc->move_acc -= (float)hc->move_s;
+    }
+    int run_s = (hc->move_s < 0) ? -hc->move_s : hc->move_s;
+    hc->mixer_dir = (hc->pulse_timer_s < run_s) ? ((hc->move_s > 0) ? 1 : -1) : 0;
+    hc->pulse_timer_s = (hc->pulse_timer_s + 1) % HG_MIXER_CYCLE_S;
+
+    /* Übertemperaturschutz */
+    if (t_vl > hc->max_vl_temp + HG_OVERTEMP_CLOSE_K) {
+        hc->mixer_dir = -1;
+        hc->mix_valid = false; hc->pulse_timer_s = 0;
     }
     hw_set_hg_mixer(hc->id, hc->mixer_dir);
 }

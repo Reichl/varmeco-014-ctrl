@@ -14,8 +14,10 @@
 #define HG_SPREAD_PMIN_K        3.0f    // Spreizung für Pmin (Scan S. 9)
 #define HG_SPREAD_PMAX_K        10.0f   // Spreizung für Pmax (Scan S. 9)
 #define HG_MIXER_DEADBAND_K     0.8f    // Totzone Mischer (+/- 0.8 K)
-#define HG_MIXER_CYCLE_S        10      // Zykluszeit Puls-Pause (10s)
-#define HG_MIXER_MIN_PULSE_S    1.0f
+#define HG_MIXER_CYCLE_S        20      // alle 20 s neu stellen
+#define HG_MIXER_KP_S_PER_K     0.5f    // Laufzeit (s) je K Änderung der Abweichung
+#define HG_MIXER_TN_S           100.0f  // Nachstellzeit
+#define HG_OVERTEMP_CLOSE_K     3.0f    // so weit über Max-VL: Mischer durchgehend zu
 
 /* Linux GPIO-Line- und Thermal-Zone-Namen für Pumpen, 3-Punkt-Mischer und Temperaturfühler */
 #define LINE_HG1_P      "HG1-P"
@@ -39,6 +41,9 @@ typedef struct {
     float target_vl, pump_pwm;
     int mixer_dir, pulse_timer_s, close_timer_s;
     bool vl_fault;
+    bool mix_valid;              /* err_prev ist gültig */
+    float err_prev, move_acc;    /* letzte Abweichung, noch nicht gestellte Laufzeit */
+    int move_s;                  /* Laufzeit im aktuellen Zyklus, Vorzeichen = Richtung */
 } HeatingCircuit;
 
 /* Hardware-Schnittstellen und 1-Sekunden-Regelungsfunktion für einen Heizkreis */
