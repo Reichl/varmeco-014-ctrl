@@ -16386,17 +16386,6 @@
 		)
 		(uuid "a855f36d-70e2-4b02-9951-69b0451cf4cd")
 	)
-	(global_label "PE"
-		(shape passive)
-		(at 134.62 120.65 180)
-		(effects
-			(font
-				(size 1.1 1.1)
-			)
-			(justify right)
-		)
-		(uuid "39a4b571-813b-492d-9698-384a15ba8770")
-	)
 	(symbol
 		(lib_id "Device:R")
 		(at 337.82 190.5 90)
@@ -16476,6 +16465,90 @@
 			(justify left)
 		)
 		(uuid "46b94ed9-0199-4e8f-8a13-c9537a6ca122")
+	)
+	(no_connect
+		(at 134.62 120.65)
+		(uuid "f1cf7eb2-617c-4dcf-8e82-273efc72afc0")
+	)
+	(symbol
+		(lib_id "Custom:Conn_01x02_ISO")
+		(at 358.14 190.5 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "15000e3c-e1ae-4f54-974f-0e20638b5b93")
+		(property "Reference" "J_PE"
+			(at 358.14 182.88 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "PE-Klemme"
+			(at 358.14 195.58 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal"
+			(at 358.14 190.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 358.14 190.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "988940c6-7343-4909-bda6-82ce31a63618")
+		)
+		(pin "2"
+			(uuid "4a1b0d48-9de9-4fae-8ebf-6f2039409117")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "J_PE")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "PE"
+		(shape passive)
+		(at 347.98 191.77 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "6a9b78db-d607-4d9d-a8aa-ef437711b117")
+	)
+	(global_label "PE"
+		(shape passive)
+		(at 347.98 189.23 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "119f776f-dab2-4e5b-8b6e-a287050c67e5")
 	)
 	(sheet_instances
 		(path "/"
