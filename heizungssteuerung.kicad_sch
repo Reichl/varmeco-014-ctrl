@@ -14521,7 +14521,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "R_Potentiometer_Trim"
+		(property "Value" "1k"
 			(at 63.5 44.4501 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14532,7 +14532,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Potentiometer_THT:Potentiometer_Bourns_3006P_Horizontal"
 			(at 60.96 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -16386,9 +16386,96 @@
 		)
 		(uuid "a855f36d-70e2-4b02-9951-69b0451cf4cd")
 	)
-	(no_connect
-		(at 134.62 120.65)
-		(uuid "e1f5b9ba-3bb0-4901-ade2-3c5ea85e2791")
+	(global_label "PE"
+		(shape passive)
+		(at 134.62 120.65 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "39a4b571-813b-492d-9698-384a15ba8770")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 337.82 190.5 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "bfb98c6c-c1fb-459b-8d1d-512217ef0d88")
+		(property "Reference" "R_PE"
+			(at 337.82 186.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "0R"
+			(at 337.82 194.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+			(at 337.82 190.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 337.82 190.5 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "5e734516-b130-4b93-a2d6-a2e4b624e13c")
+		)
+		(pin "2"
+			(uuid "c80161ee-ae38-4969-ad85-1b6d2ac6ce60")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "R_PE")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "PE"
+		(shape passive)
+		(at 334.01 190.5 180)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify right)
+		)
+		(uuid "a3b5428e-f789-4e2b-9351-b76e8d99d0c9")
+	)
+	(global_label "GND"
+		(shape passive)
+		(at 341.63 190.5 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "46b94ed9-0199-4e8f-8a13-c9537a6ca122")
 	)
 	(sheet_instances
 		(path "/"
