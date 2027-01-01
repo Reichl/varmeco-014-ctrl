@@ -14,9 +14,6 @@
 #include <linux/input.h>
 #include <gpiod.h>
 
-/* Frischwasserpumpe darf tiefer takten: bei kleinen Zapfmengen sind 15 % viel zu viel */
-#define SSR_FW_MIN_DUTY 0.05f
-
 extern volatile int g_running;
 extern SystemConfig g_cfg;
 
@@ -124,8 +121,7 @@ float hal_get_output_value(uint8_t output_id) {
 
     float value = apply_man_duty((OutputChannel)output_id, s_ssr_duty[ch]);
     if (s_ssr_is_pump[ch]) {
-        float min_duty = (ch == SSR_PUMP_FW) ? SSR_FW_MIN_DUTY : 0.15f;
-        if (value > 0.01f && value < min_duty) value = min_duty;
+        if (value > 0.01f && value < 0.15f) value = 0.15f;
         return value;
     }
     return apply_man_bool((OutputChannel)output_id, value > 0.01f) ? 1.0f : 0.0f;
@@ -252,7 +248,6 @@ void* ssr_pwm_thread(void* arg) {
     enum gpiod_line_value last_vals[SSR_COUNT];
     for (int i = 0; i < SSR_COUNT; i++) last_vals[i] = GPIOD_LINE_VALUE_INACTIVE;
     bool last_fw_vent = false, last_sol_vent = false, last_zr = false;
-    float fw_acc = 1.0f; /* Impulsverteilung der Frischwasserpumpe; 1.0 = erster Schritt sofort EIN */
 
     while (g_running) {
         for (int w = 0; w < 50 && g_running; w++) {
@@ -264,20 +259,8 @@ void* ssr_pwm_thread(void* arg) {
                 float d = apply_man_duty(s_ssr_map[ch], s_ssr_duty[ch]);
                 bool on;
                 if (s_ssr_is_pump[ch]) {
-                    float min_duty = (ch == SSR_PUMP_FW) ? SSR_FW_MIN_DUTY : 0.15f;
-                    if (d > 0.01f && d < min_duty) d = min_duty; /* Mindestleistung gegen Festlaufen */
-                    if (ch == SSR_PUMP_FW) {
-                        /* Gleichmäßig verteilte 20-ms-Impulse statt eines Blocks je Sekunde: neue Werte wirken sofort */
-                        on = false;
-                        if (d > 0.01f) {
-                            fw_acc += d;
-                            if (fw_acc >= 1.0f) { fw_acc -= 1.0f; on = true; }
-                        } else {
-                            fw_acc = 1.0f;
-                        }
-                    } else {
-                        on = d > 0.01f && thr < d;
-                    }
+                    if (d > 0.01f && d < 0.15f) d = 0.15f; /* Mindestdrehzahl-Schutz gegen Festlaufen */
+                    on = d > 0.01f && thr < d;
                 } else {
                     on = valve_state(s_ssr_map[ch]);
                 }

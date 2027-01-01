@@ -90,12 +90,6 @@ int main(void) {
     float t_aus_prev = hal_get_temp(SENS_FWE_AUS), fws_pwm = 0.0f;
     int tick_20ms = 0, tick_50ms = 0, tick_1s = 0;
     bool was_tap = false, learned = false;
-    /* Zustand des schnellen Frischwasser-Reglers */
-    int tick_ctrl = 0;
-    bool tapping = false;
-    float dt_aus = 0.0f, nn_corr = 0.0f, nn_in[INPUT_NODES] = {0};
-    float fws_i = 0.0f;               /* aufsummierter Anteil der Rückführung während einer Zapfung */
-    uint64_t last_ctrl_ns = get_time_ns();
 
     /* 4. Hauptregelschleife im 10-ms-Raster */
     while (g_running) {
@@ -123,25 +117,29 @@ int main(void) {
             }
         }
 
-        /* Frischwasser-Regler alle 20 ms; im Sekundentakt zusätzlich vor dem Lernschritt mit neuer Änderungsrate */
-        bool second_due = (tick_1s + 1 >= TICKS_1S);
-        if (second_due) {
-            float t_now = hal_get_temp(SENS_FWE_AUS);
-            dt_aus = t_now - t_aus_prev; t_aus_prev = t_now; /* Änderung je Sekunde, Eingang des Netzes */
-        }
-        if (++tick_ctrl >= TICKS_20MS || second_due) {
-            tick_ctrl = 0;
-
+        /* Alle 1000 ms (1 Hz): langsame Sensoren, Wochenprogramme und sämtliche Anlagenregler berechnen */
+        if (++tick_1s >= TICKS_1S) {
+            tick_1s = 0;
+            hal_update_slow_sensors();
             /* Durchfluss auf 0 setzen, falls seit über 1 Sekunde kein Wasserzähler-Impuls einging */
-            uint64_t last_pps = g_last_pps_ns; /* zuerst lesen, sonst kann die Differenz negativ werden */
-            if (get_time_ns() - last_pps > PPS_TIMEOUT_NS) g_flow_l_min = 0.0f;
+            if (get_time_ns() - g_last_pps_ns > PPS_TIMEOUT_NS) g_flow_l_min = 0.0f;
+
+	    // Aktuelle Werte aus Konfiguration & Wochenprogramm übernehmen
+
+    	    t_soll = config_get_active_fwe_soll(&g_cfg);
+            hg1.enabled = g_cfg.hg1_enabled; hg1.slope = g_cfg.hg1_slope; hg1.parallel_shift = g_cfg.hg1_parallel;
+            hg1.min_vl_temp = g_cfg.hg1_min_vl; hg1.max_vl_temp = g_cfg.hg1_max_vl; hg1.summer_cutoff_c = g_cfg.hg1_summer_off;
+            hg1.pmin = g_cfg.hg1_pmin; hg1.pmax = g_cfg.hg1_pmax; hg1.mixer_gain = g_cfg.hg1_mixer_gain;
+
+            hg2.enabled = g_cfg.hg2_enabled; hg2.slope = g_cfg.hg2_slope; hg2.parallel_shift = g_cfg.hg2_parallel;
+            hg2.min_vl_temp = g_cfg.hg2_min_vl; hg2.max_vl_temp = g_cfg.hg2_max_vl; hg2.summer_cutoff_c = g_cfg.hg2_summer_off;
+            hg2.pmin = g_cfg.hg2_pmin; hg2.pmax = g_cfg.hg2_pmax; hg2.mixer_gain = g_cfg.hg2_mixer_gain;
+
+            // A) Frischwasserstation
 
             float flow = g_flow_l_min, t_ein = hal_get_temp(SENS_FWE_EIN), t_aus = hal_get_temp(SENS_FWE_AUS);
-            tapping = false;
-            nn_corr = 0.0f;
-            uint64_t now_ns = get_time_ns();
-            float ctrl_dt = fminf((float)(now_ns - last_ctrl_ns) / 1e9f, 0.1f);
-            last_ctrl_ns = now_ns;
+            float dt_aus = t_aus - t_aus_prev; t_aus_prev = t_aus;
+            float nn_corr = 0.0f; /* Eingriff des Netzes für das CSV, 0 ohne aktive Zapfung */
 
             /* Verbrühschutz bei Überschreiten der Maximaltemperatur */
             if (!hal_get_temp_valid(SENS_FWE_EIN) || !hal_get_temp_valid(SENS_FWE_AUS) ||
@@ -167,65 +165,29 @@ int main(void) {
             } else {
                 /* Aktive Warmwasserzapfung: physikalische Vorsteuerung + neuronale Netz-Korrektur */
                 was_tap = true;
-                tapping = true;
                 float in[INPUT_NODES] = {
                     t_soll / NN_NORM_TEMP_DIV, t_aus / NN_NORM_TEMP_DIV, (t_soll - t_aus) / NN_NORM_ERR_DIV,
                     t_ein / NN_NORM_TEMP_DIV, flow / NN_NORM_FLOW_DIV, dt_aus / NN_NORM_DT_DIV
                 };
-                memcpy(nn_in, in, sizeof(in));
-                float nn_out = nn_forward(&nn, nn_in);
+                float nn_out = nn_forward(&nn, in);
                 nn_corr = nn_out - NN_OUT_NEUTRAL;
                 float delta_puf = fmaxf(t_ein - FWS_PUFFER_MIN_BASE_C, FWS_PUFFER_MIN_DELTA_K);
                 float ff = (flow * (t_soll - FWS_COLD_WATER_EST_C)) / (FWS_FF_SCALE_FACTOR * delta_puf);
-                /* Rückführung: zu kaltes Wasser erhöht die Pumpenleistung, auch wenn das Netz nicht lernt */
-                /* Regelziel nie höher als erreichbar, sonst läuft die Pumpe auf 100 % und durchmischt den Puffer */
-                float err = fminf(t_soll, t_ein - FWS_WT_APPROACH_K) - t_aus;
-                /* Bei kleinem Durchfluss kommt die Antwort später am Fühler an: entsprechend sanfter regeln */
-                float buf_gain = fminf(FWS_PI_REF_DELTA_K / delta_puf, 1.0f);
-                float gain = buf_gain * fminf(fmaxf(flow / FWS_GAIN_REF_FLOW, FWS_GAIN_MIN), 1.0f);
-                /* Aufsummieren: beim Aufheizen abwarten, solange die Temperatur schon steigt; zu heiß rasch abbauen */
-                float gain_i = (err < 0.0f) ? buf_gain : (dt_aus > FWS_RISE_HOLD_K_S ? 0.0f : gain);
-                float out = ff + nn_corr + gain * FWS_KP * err + fws_i;
-                if ((out < 1.0f || err < 0.0f) && (out > 0.0f || err > 0.0f)) /* am Anschlag nicht weiter aufsummieren */
-                    fws_i = fminf(fmaxf(fws_i + gain_i * FWS_KI * err * ctrl_dt, FWS_I_MIN), FWS_I_MAX);
-                fws_pwm = fminf(fmaxf(out, 0.0f), 1.0f);
-                if (t_aus > t_soll + FWS_OVERSHOOT_OFF_K) fws_pwm = 0.0f;
-            }
-            if (!tapping) fws_i = 0.0f;
-            hal_set_ssr_duty(SSR_PUMP_FW, fws_pwm);
-        }
+                fws_pwm = fminf(fmaxf(ff + (nn_out - NN_OUT_NEUTRAL), 0.0f), 1.0f);
 
-        /* Alle 1000 ms (1 Hz): langsame Sensoren, Wochenprogramme und sämtliche Anlagenregler berechnen */
-        if (++tick_1s >= TICKS_1S) {
-            tick_1s = 0;
-            hal_update_slow_sensors();
-	    // Aktuelle Werte aus Konfiguration & Wochenprogramm übernehmen
-
-    	    t_soll = config_get_active_fwe_soll(&g_cfg);
-            hg1.enabled = g_cfg.hg1_enabled; hg1.slope = g_cfg.hg1_slope; hg1.parallel_shift = g_cfg.hg1_parallel;
-            hg1.min_vl_temp = g_cfg.hg1_min_vl; hg1.max_vl_temp = g_cfg.hg1_max_vl; hg1.summer_cutoff_c = g_cfg.hg1_summer_off;
-            hg1.pmin = g_cfg.hg1_pmin; hg1.pmax = g_cfg.hg1_pmax; hg1.mixer_gain = g_cfg.hg1_mixer_gain;
-
-            hg2.enabled = g_cfg.hg2_enabled; hg2.slope = g_cfg.hg2_slope; hg2.parallel_shift = g_cfg.hg2_parallel;
-            hg2.min_vl_temp = g_cfg.hg2_min_vl; hg2.max_vl_temp = g_cfg.hg2_max_vl; hg2.summer_cutoff_c = g_cfg.hg2_summer_off;
-            hg2.pmin = g_cfg.hg2_pmin; hg2.pmax = g_cfg.hg2_pmax; hg2.mixer_gain = g_cfg.hg2_mixer_gain;
-
-            // A) Frischwasserstation: Stellwert rechnet der schnelle Regler oben, hier nur das Lernen im Sekundentakt
-
-            float flow = g_flow_l_min, t_ein = hal_get_temp(SENS_FWE_EIN), t_aus = hal_get_temp(SENS_FWE_AUS);
-
-            if (tapping) {
                 /* Online-Training des neuronalen Netzes anhand des um DEADTIME_STEPS verzögerten Regelfehlers */
                 HistoryStep *past = &hist[h_idx];
                 if (past->valid && t_ein > t_soll + FWS_NN_LEARN_MIN_DIFF_K) {
                     nn_train_delayed(&nn, past, (t_soll - t_aus) / NN_NORM_ERR_DIV);
                     train_steps++; learned = true;
                 }
-                memcpy(past->inputs, nn_in, sizeof(nn_in)); memcpy(past->hidden_out, nn.hidden_out, sizeof(nn.hidden_out));
-                past->final_out = nn.final_out; past->valid = true; h_idx = (h_idx + 1) % DEADTIME_STEPS;
+                memcpy(past->inputs, in, sizeof(in)); memcpy(past->hidden_out, nn.hidden_out, sizeof(nn.hidden_out));
+                past->final_out = nn_out; past->valid = true; h_idx = (h_idx + 1) % DEADTIME_STEPS;
             }
 
             // B) Heizkreise, Wärmequellen & Solar
+
+            hal_set_ssr_duty(SSR_PUMP_FW, fws_pwm);
 
             bool excess = (solar.excess_active || wq.wq1_excess);
             heating_update_1s(&hg1, hal_get_temp(SENS_AUSSEN), regel_temp(SENS_HG1_VL), regel_temp(SENS_HG1_RL), config_get_active_hg_shift(&g_cfg, 1), excess);
