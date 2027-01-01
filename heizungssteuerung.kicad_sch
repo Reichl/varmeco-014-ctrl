@@ -5830,16 +5830,6 @@
 	)
 	(wire
 		(pts
-			(xy 302.26 39.37) (xy 312.42 39.37)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "42492654-ec18-47e0-90eb-814e4d556c9c")
-	)
-	(wire
-		(pts
 			(xy 289.56 34.29) (xy 289.56 31.75)
 		)
 		(stroke
@@ -5890,7 +5880,7 @@
 	)
 	(wire
 		(pts
-			(xy 322.58 26.67) (xy 322.58 24.13)
+			(xy 322.58 21.59) (xy 322.58 19.05)
 		)
 		(stroke
 			(width 0)
@@ -5900,7 +5890,7 @@
 	)
 	(wire
 		(pts
-			(xy 322.58 34.29) (xy 322.58 36.83)
+			(xy 322.58 29.21) (xy 322.58 31.75)
 		)
 		(stroke
 			(width 0)
@@ -8546,17 +8536,6 @@
 		)
 		(uuid "d70ab78b-fcdd-42f1-982e-0031fc9ed0bc")
 	)
-	(global_label "ADC_IN_CH0"
-		(shape passive)
-		(at 312.42 39.37 0)
-		(effects
-			(font
-				(size 1.1 1.1)
-			)
-			(justify left)
-		)
-		(uuid "693ee139-3c06-49e9-83c2-84f81d8cfdf9")
-	)
 	(global_label "MUX_Z_COMMON"
 		(shape passive)
 		(at 350.52 44.45 180)
@@ -10957,7 +10936,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 322.58 30.48 0)
+		(at 322.58 25.4 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10967,7 +10946,7 @@
 		(dnp no)
 		(uuid "4a9bd832-cb58-4ecd-aacf-39d57180660a")
 		(property "Reference" "C_U4"
-			(at 324.612 29.21 0)
+			(at 324.612 24.13 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10976,7 +10955,7 @@
 				) (justify left))
 		)
 		(property "Value" "100nF_U4"
-			(at 324.612 31.75 0)
+			(at 324.612 26.67 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -11007,7 +10986,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 322.58 30.48 0)
+			(at 322.58 25.4 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(hide yes)
@@ -16052,7 +16031,7 @@
 	)
 	(symbol
 		(lib_id "Custom:VCC_5V")
-		(at 322.58 24.13 0)
+		(at 322.58 19.05 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -16060,7 +16039,7 @@
 		(dnp no)
 		(uuid "cc032c91-a689-4b9f-8ef7-e3f1f82faadb")
 		(property "Reference" "#PWR14"
-			(at 322.58 24.13 0)
+			(at 322.58 19.05 0)
 			(hide yes)
 			(effects
 				(font
@@ -16069,7 +16048,7 @@
 			)
 		)
 		(property "Value" "VCC_5V"
-			(at 322.58 20.32 0)
+			(at 322.58 15.24 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -16090,7 +16069,7 @@
 	)
 	(symbol
 		(lib_id "Custom:GND")
-		(at 322.58 36.83 0)
+		(at 322.58 31.75 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -16098,7 +16077,7 @@
 		(dnp no)
 		(uuid "f879fd2e-130f-4db7-91fe-7ed59e2ac521")
 		(property "Reference" "#PWR15"
-			(at 322.58 36.83 0)
+			(at 322.58 31.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -16107,7 +16086,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 322.58 40.64 0)
+			(at 322.58 35.56 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -16957,6 +16936,268 @@
 			(project "heizungssteuerung"
 				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
 					(reference "#PWR37")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 302.26 39.37) (xy 317.5 39.37)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "669b7971-0f94-4f0c-b391-2496040000d2")
+	)
+	(wire
+		(pts
+			(xy 317.5 39.37) (xy 331.47 39.37)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9c447ebc-d927-44f7-8bd5-534c1ac9c68f")
+	)
+	(wire
+		(pts
+			(xy 317.5 39.37) (xy 317.5 41.91)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c78d5ddc-3061-4911-95d6-b6c63eb5e79f")
+	)
+	(wire
+		(pts
+			(xy 339.09 39.37) (xy 341.63 39.37)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7b227f09-5b83-4f42-a059-2738a667bf20")
+	)
+	(junction
+		(at 317.5 39.37)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "8517e9f5-8688-40b0-a625-826990132608")
+	)
+	(global_label "ADC_CH0"
+		(shape passive)
+		(at 312.42 39.37 90)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "205e8c48-0dd4-404a-ab49-de3afa72feb7")
+	)
+	(global_label "ADC_IN_CH0"
+		(shape passive)
+		(at 341.63 39.37 0)
+		(effects
+			(font
+				(size 1.1 1.1)
+			)
+			(justify left)
+		)
+		(uuid "694ae59d-b1c8-4a45-bd31-759fc20ff9bf")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 335.28 39.37 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "93e0942d-62e8-4975-8899-a5a079f2b57c")
+		(property "Reference" "R_ADC1"
+			(at 335.28 36.83 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100R"
+			(at 335.28 41.91 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric"
+			(at 335.28 39.37 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 335.28 39.37 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 335.28 39.37 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d7f12707-a28e-43a9-ada4-024985d80df1")
+		)
+		(pin "2"
+			(uuid "6d396dae-0cc8-477c-895b-1fe14362c378")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "R_ADC1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 317.5 45.72 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "82400f40-25aa-4ebc-896c-624f00e27323")
+		(property "Reference" "C_ADC1"
+			(at 319.532 44.45 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				) (justify left))
+		)
+		(property "Value" "100nF"
+			(at 319.532 46.99 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1 1)
+				) (justify left))
+		)
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
+			(at 317.5 45.72 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 317.5 45.72 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor"
+			(at 317.5 45.72 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ab12faa4-6b03-41df-a342-479471e40105")
+		)
+		(pin "2"
+			(uuid "1b341ef1-a0ec-4c41-aba9-e47694dab955")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "C_ADC1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Custom:GND")
+		(at 317.5 49.53 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "963fd291-d90d-436b-b2c3-681b73568fe3")
+		(property "Reference" "#PWR38"
+			(at 317.5 49.53 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 317.5 53.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ec84fbe4-0b0e-4206-a4e5-b235aceeaabd")
+		)
+		(instances
+			(project "heizungssteuerung"
+				(path "/f0795584-b523-43f5-81f8-242bf0880e3b"
+					(reference "#PWR38")
 					(unit 1)
 				)
 			)
