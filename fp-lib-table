@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "heizung")(type "KiCad")(uri "${KIPRJMOD}/heizung.pretty")(options "")(descr "Projekt-Footprints"))
+)
