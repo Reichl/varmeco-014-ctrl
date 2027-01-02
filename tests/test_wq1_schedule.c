@@ -21,6 +21,8 @@ int main(void) {
 
     assert(cfg.wq1_min_ku == 40.0f);
     assert(cfg.wq1_min_ko == 40.0f);
+    assert(cfg.wq2_min_ku == 40.0f);
+    assert(cfg.wq2_min_ko == 40.0f);
     assert(config_wq1_window_active(&cfg, 0, 5 * 60));
     assert(config_wq1_window_active(&cfg, 4, 20 * 60 + 59));
     assert(!config_wq1_window_active(&cfg, 0, 21 * 60));

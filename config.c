@@ -69,6 +69,8 @@ void config_set_defaults(SystemConfig *cfg) {
     cfg->wq1_lock_min       = DEF_WQ1_LOCK_MIN;
     cfg->wq1_min_ku         = DEF_WQ1_MIN_KU_C;
     cfg->wq1_min_ko         = DEF_WQ1_MIN_KO_C;
+    cfg->wq2_min_ku         = DEF_WQ2_MIN_KU_C;
+    cfg->wq2_min_ko         = DEF_WQ2_MIN_KO_C;
     for (int d = 0; d < 2; d++) {
         cfg->sched_wq1[d].on  = (ScheduleTime){5, 0};
         cfg->sched_wq1[d].off = (ScheduleTime){21, 0};
@@ -138,7 +140,7 @@ bool config_load(SystemConfig *cfg) {
     SystemConfig tmp;
     config_set_defaults(&tmp);
     if (fread(&hdr, sizeof(hdr), 1, fp) != 1 || hdr.magic != CONFIG_MAGIC ||
-        (hdr.size != sizeof(SystemConfig) && hdr.size != old_size) ||
+        hdr.size < old_size || hdr.size > sizeof(SystemConfig) || hdr.size % sizeof(float) != 0 ||
         fread(&tmp, hdr.size, 1, fp) != 1 || cfg_crc32(&tmp, hdr.size) != hdr.crc32) {
         fclose(fp); config_set_defaults(cfg); return false;
     }

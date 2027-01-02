@@ -80,12 +80,12 @@ void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
         wq->wq2_request = wq->wq2_fg_valve = false;
         wq->wq2_pump_pwm = wq->wq2_rla_pwm = 0.0f;
     } else {
-        /* Anforderung wie WQ1: Puffer-Kuppel oder -Kopf unter Mindesttemperatur (ohne Zeitfenster).
+        /* Anforderung bei Puffer-Kuppel oder -Kopf unter der eigenen WQ2-Mindesttemperatur (ohne Zeitfenster).
            Abschaltung erst WQ2_HYST_K darüber, damit die Wärmepumpe nicht taktet. Defekte Fühler fordern nicht an. */
-        bool need = (t_sp_ku_valid && t_sp_ku < cfg->wq1_min_ku) ||
-                    (t_sp_ko_valid && t_sp_ko < cfg->wq1_min_ko);
-        bool done = (!t_sp_ku_valid || t_sp_ku >= cfg->wq1_min_ku + WQ2_HYST_K) &&
-                    (!t_sp_ko_valid || t_sp_ko >= cfg->wq1_min_ko + WQ2_HYST_K);
+        bool need = (t_sp_ku_valid && t_sp_ku < cfg->wq2_min_ku) ||
+                    (t_sp_ko_valid && t_sp_ko < cfg->wq2_min_ko);
+        bool done = (!t_sp_ku_valid || t_sp_ku >= cfg->wq2_min_ku + WQ2_HYST_K) &&
+                    (!t_sp_ko_valid || t_sp_ko >= cfg->wq2_min_ko + WQ2_HYST_K);
         if (!wq->wq2_request && need) wq->wq2_request = true;
         else if (wq->wq2_request && done) wq->wq2_request = false;
 

@@ -121,7 +121,8 @@ function render(d) {
       row('Vorlauf', t(3)) + row('Rücklauf', t(4)) + row('Ladepumpe', d.wq.wq1_pwm + ' %') + bar(d.wq.wq1_pwm) +
       row('Anforderung (AF)', pill(d.wq.wq1_af)) + row(`Zeitfenster ${af.profile}`, `${af.on}–${af.off}`) +
       row('Mindesttemp. Kuppel / Kopf', `${num(af.t_min_ku)} / ${num(af.t_min_ko)} °C`) +
-      row('Wärmepumpe', pill(d.wq.wq2_req))) +
+      row('Wärmepumpe', pill(d.wq.wq2_req)) +
+      row('WP Mindesttemp. Kuppel / Kopf', `${num(d.wq2_settings?.t_min_ku)} / ${num(d.wq2_settings?.t_min_ko)} °C`)) +
     circuit(1, d.hg1, 7, 8) + circuit(2, d.hg2, 9, 10);
 
   $('temps').innerHTML = d.temperatures.map(s => `<tr><td>${nice(s.name)}</td><td>${s.correction > 0 ? '+' : ''}${num(s.correction)} K</td><td>${s.valid ? num(s.value) + ' °C' : '<span class="nosig">Kein Signal</span>'}</td></tr>`).join('');

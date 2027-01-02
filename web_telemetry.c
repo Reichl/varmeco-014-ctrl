@@ -96,6 +96,7 @@ void telemetry_update_1s(const SystemConfig *cfg,
             "  \"party\": {\"on\": %d, \"rest_s\": %u},\n"
             "  \"wq\": {\"wq1_on\": %d, \"wq1_af\": %d, \"wq1_vl\": %.1f, \"wq1_rl\": %.1f, \"wq1_pwm\": %.0f, \"wq2_req\": %d, \"lock_s\": %u},\n"
             "  \"wq1_af_settings\": {\"t_min_ku\": %.1f, \"t_min_ko\": %.1f, \"profile\": \"%s\", \"on\": \"%02u:%02u\", \"off\": \"%02u:%02u\"},\n"
+            "  \"wq2_settings\": {\"t_min_ku\": %.1f, \"t_min_ko\": %.1f},\n"
             "  \"temperatures\": [",
             (long)now,
             local_time_valid ? "true" : "false", date_text, time_text,
@@ -108,7 +109,8 @@ void telemetry_update_1s(const SystemConfig *cfg,
             party_active(), (unsigned)party_remaining_s(),
             wq->wq1_active, outputs[OUT_WQ1_AF] > 0.5f, t_wq1_vl, t_wq1_rl, wq->wq1_pump_pwm * 100.0f, wq->wq2_request, wq->wq1_lock_timer_s,
             cfg->wq1_min_ku, cfg->wq1_min_ko, wq1_profile ? "Wochenende" : "Werktage",
-            wq1_window->on.hour, wq1_window->on.minute, wq1_window->off.hour, wq1_window->off.minute
+            wq1_window->on.hour, wq1_window->on.minute, wq1_window->off.hour, wq1_window->off.minute,
+            cfg->wq2_min_ku, cfg->wq2_min_ko
         );
         for (int i = 0; i < SENS_COUNT; i++) {
             fprintf(fp, "%s{\"name\":\"%s\",\"value\":%.1f,\"correction\":%.1f,\"valid\":%s}",

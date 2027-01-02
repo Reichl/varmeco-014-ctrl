@@ -112,7 +112,7 @@ typedef struct {
     float    wq1_excess_on;      // Scan: 83.0 °C
     float    wq1_excess_off;     // Scan: 80.0 °C
     uint16_t wq1_lock_min;       // Scan: 60 min Sperrzeit nach Einspeisende
-    float    wq1_min_ku;         // Mindesttemperatur Puffer-Kuppel für WQ1-AF und WQ2
+    float    wq1_min_ku;         // Mindesttemperatur Puffer-Kuppel für WQ1-AF
     float    wq1_reserviert;     // früher Mindesttemperatur R1; Platz bleibt, damit alte Dateien lesbar sind
     TimeWindow sched_wq1[2];     // WQ1-AF-Zeitfenster: Werktage, Wochenende
     bool     wq2_enabled;        // false (aktuell leer)
@@ -127,7 +127,9 @@ typedef struct {
     uint8_t manual_mode[OUT_COUNT];
 
     // Neue Felder nur hier am Ende anhängen (config_load übernimmt ältere, kürzere Dateien)
-    float    wq1_min_ko;         // Mindesttemperatur Puffer-Kopf für WQ1-AF und WQ2
+    float    wq1_min_ko;         // Mindesttemperatur Puffer-Kopf für WQ1-AF
+    float    wq2_min_ku;         // Mindesttemperatur Puffer-Kuppel für WQ2
+    float    wq2_min_ko;         // Mindesttemperatur Puffer-Kopf für WQ2
 } SystemConfig;
 
 // --- WERKSEINSTELLUNGEN (DEFAULTS) ---
@@ -173,6 +175,8 @@ typedef struct {
 #define DEF_WQ1_LOCK_MIN         60
 #define DEF_WQ1_MIN_KU_C         40.0f
 #define DEF_WQ1_MIN_KO_C         40.0f
+#define DEF_WQ2_MIN_KU_C         40.0f
+#define DEF_WQ2_MIN_KO_C         40.0f
 
 
 /* Initialisierung sowie absturzsicheres Laden/Speichern der Systemkonfiguration */
