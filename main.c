@@ -193,12 +193,10 @@ int main(void) {
             heating_update_1s(&hg1, hal_get_temp(SENS_AUSSEN), regel_temp(SENS_HG1_VL), regel_temp(SENS_HG1_RL), config_get_active_hg_shift(&g_cfg, 1), excess);
             heating_update_1s(&hg2, hal_get_temp(SENS_AUSSEN), regel_temp(SENS_HG2_VL), regel_temp(SENS_HG2_RL), config_get_active_hg_shift(&g_cfg, 2), excess);
 
-            float max_hg = fmaxf(hg1.active ? hg1.target_vl : 0.0f, hg2.active ? hg2.target_vl : 0.0f);
             /* Ungültiger WQ1-Vorlauffühler wird wie ein Kabelbruch behandelt: Ladepumpe vorsorglich auf 100 % */
             wq_update_1s(&wq, &g_cfg, regel_temp(SENS_WQ1_VL), hal_get_temp(SENS_SP_KO), hal_get_temp_valid(SENS_SP_KO),
                          hal_get_temp(SENS_SP_KU), hal_get_temp_valid(SENS_SP_KU),
-                         hal_get_temp(SENS_SP_R1),
-                         hal_get_temp(SENS_SP_R2), t_soll, max_hg, hal_get_temp(SENS_WQ2_VL));
+                         hal_get_temp(SENS_SP_R2), hal_get_temp(SENS_WQ2_VL));
             solar_update_1s(&solar, &g_cfg, regel_temp(SENS_SOL_KOLL), regel_temp(SENS_SOL_VL), regel_temp(SENS_SP_R2), regel_temp(SENS_SP_KO));
 
             // C) LCD-Update

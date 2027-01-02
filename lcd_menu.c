@@ -40,8 +40,8 @@ static int build_menu(SystemConfig *cfg, MenuItem *items, int max) {
     ADD_F("Solar Pmin (%)", &cfg->sol_pmin, 0.1f, 1.0f, 0.05f); ADD_F("Solar Ueber-Ein", &cfg->sol_excess_on, 75.0f, 105.0f, 1.0f);
     ADD_F("HV BTemp-Min", &cfg->wq1_btemp_min, 45.0f, 75.0f, 1.0f); ADD_F("HV Hysterese", &cfg->wq1_hyst, 2.0f, 15.0f, 1.0f);
     ADD_F("HV Pmin (%)", &cfg->wq1_pmin, 0.2f, 1.0f, 0.05f); ADD_F("HV Ueber-Ein", &cfg->wq1_excess_on, 75.0f, 92.0f, 1.0f);
-    ADD_F("WQ1 min T-KU", &cfg->wq1_min_ku, 10.0f, 85.0f, 1.0f);
-    ADD_F("WQ1 min T-KO", &cfg->wq1_min_ko, 10.0f, 85.0f, 1.0f);
+    ADD_F("WQ min T-KU", &cfg->wq1_min_ku, 10.0f, 85.0f, 1.0f);
+    ADD_F("WQ min T-KO", &cfg->wq1_min_ko, 10.0f, 85.0f, 1.0f);
     ADD_U("HV Sperre (min)", &cfg->wq1_lock_min, 0, 120, 5); ADD_B("WQ2 (WP) Frei", &cfg->wq2_enabled);
 
     // 3. Fühler-Korrektur fuer alle 18 Temperatursensoren

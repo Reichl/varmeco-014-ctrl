@@ -14,8 +14,8 @@ void wq_init(HeatSourceController *wq) {
 /* Regelt im 1-Sekunden-Takt die Pufferbeladung durch Holzvergaser (WQ1) und Wärmepumpe (WQ2) */
 void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
                   float t_wq1_vl, float t_sp_ko, bool t_sp_ko_valid, float t_sp_ku, bool t_sp_ku_valid,
-                  float t_sp_r1, float t_sp_r2,
-                  float t_ww_soll, float max_hg_vl_soll, float t_wq2_vl) {
+                  float t_sp_r2,
+                  float t_wq2_vl) {
     time_t now = time(NULL);
     struct tm local_now;
     wq->wq1_af = localtime_r(&now, &local_now) &&
@@ -80,12 +80,12 @@ void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
         wq->wq2_request = wq->wq2_fg_valve = false;
         wq->wq2_pump_pwm = wq->wq2_rla_pwm = 0.0f;
     } else {
-        /* Anforderung mit Hysterese bei Warmwasser-Unterdeckung (SP-KO) oder Heizkreisbedarf (SP-R1) */
-        bool ko_ok = sensor_temp_ok(t_sp_ko), r1_ok = sensor_temp_ok(t_sp_r1); /* defekte Fühler fordern nicht an */
-        bool need = (ko_ok && t_sp_ko < t_ww_soll + WQ2_WW_ON_DIFF_K) ||
-                    (r1_ok && max_hg_vl_soll > WQ2_HG_MIN_ACTIVE_C && t_sp_r1 < max_hg_vl_soll + WQ2_HG_ON_DIFF_K);
-        bool done = (!ko_ok || t_sp_ko >= t_ww_soll + WQ2_WW_OFF_DIFF_K) &&
-                    (!r1_ok || max_hg_vl_soll <= WQ2_HG_MIN_ACTIVE_C || t_sp_r1 >= max_hg_vl_soll + WQ2_HG_OFF_DIFF_K);
+        /* Anforderung wie WQ1: Puffer-Kuppel oder -Kopf unter Mindesttemperatur (ohne Zeitfenster).
+           Abschaltung erst WQ2_HYST_K darüber, damit die Wärmepumpe nicht taktet. Defekte Fühler fordern nicht an. */
+        bool need = (t_sp_ku_valid && t_sp_ku < cfg->wq1_min_ku) ||
+                    (t_sp_ko_valid && t_sp_ko < cfg->wq1_min_ko);
+        bool done = (!t_sp_ku_valid || t_sp_ku >= cfg->wq1_min_ku + WQ2_HYST_K) &&
+                    (!t_sp_ko_valid || t_sp_ko >= cfg->wq1_min_ko + WQ2_HYST_K);
         if (!wq->wq2_request && need) wq->wq2_request = true;
         else if (wq->wq2_request && done) wq->wq2_request = false;
 

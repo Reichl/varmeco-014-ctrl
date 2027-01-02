@@ -12,11 +12,7 @@
 #define WQ1_RAMP_DIFF_END_K     23.0f   // Scan S. 16: Diff 23K (83°C) -> Pmax 100%
 #define WQ_EXCESS_PUMP_DUTY     1.00f   // Pumpe auf 100% bei Überschuss
 
-#define WQ2_WW_ON_DIFF_K        5.0f    // WP-Anforderung WW unter Soll + 5K
-#define WQ2_WW_OFF_DIFF_K       8.0f    // WP-Abschaltung WW über Soll + 8K
-#define WQ2_HG_MIN_ACTIVE_C     20.0f   // Schwelle für aktiven Heizkreis
-#define WQ2_HG_ON_DIFF_K        3.0f    // WP-Anforderung Heizung
-#define WQ2_HG_OFF_DIFF_K       6.0f    // WP-Abschaltung Heizung
+#define WQ2_HYST_K              5.0f    // WP aus erst 5 K über der Mindesttemperatur
 #define WQ2_PUMP_DUTY           1.00f   // WP-Ladepumpe konstant 100%
 
 /* Linux GPIO-Line-Namen für Pumpen, Freigabeventile und Anforderungsrelais der Wärmequellen */
@@ -55,8 +51,8 @@ void hw_set_wq2_outputs(float rla_pwm, float pump_pwm, bool fg_valve, bool af);
 void wq_init(HeatSourceController *wq);
 void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
                   float t_wq1_vl, float t_sp_ko, bool t_sp_ko_valid, float t_sp_ku, bool t_sp_ku_valid,
-                  float t_sp_r1, float t_sp_r2,
-                  float t_ww_soll, float max_hg_vl_soll, float t_wq2_vl);
+                  float t_sp_r2,
+                  float t_wq2_vl);
 bool wq1_af_should_request(const SystemConfig *cfg, int weekday, int minute_of_day,
                            float t_sp_ku, bool t_sp_ku_valid,
                            float t_sp_ko, bool t_sp_ko_valid);
