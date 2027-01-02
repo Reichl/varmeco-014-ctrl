@@ -1,5 +1,6 @@
 #include "config.h"
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 #include <unistd.h>
 #include <time.h>
@@ -67,7 +68,7 @@ void config_set_defaults(SystemConfig *cfg) {
     cfg->wq1_excess_off     = DEF_WQ1_EXCESS_OFF_C;
     cfg->wq1_lock_min       = DEF_WQ1_LOCK_MIN;
     cfg->wq1_min_ku         = DEF_WQ1_MIN_KU_C;
-    cfg->wq1_min_r1         = DEF_WQ1_MIN_R1_C;
+    cfg->wq1_min_ko         = DEF_WQ1_MIN_KO_C;
     for (int d = 0; d < 2; d++) {
         cfg->sched_wq1[d].on  = (ScheduleTime){5, 0};
         cfg->sched_wq1[d].off = (ScheduleTime){21, 0};
@@ -131,10 +132,14 @@ bool config_load(SystemConfig *cfg) {
     fw_pump_min_load();
     FILE *fp = fopen(CONFIG_FILE, "rb");
     if (!fp) { config_set_defaults(cfg); return false; }
+    /* Dateien ohne die am Ende angehängten Felder sind kürzer; diese behalten die Werkseinstellung */
+    const size_t old_size = offsetof(SystemConfig, wq1_min_ko);
     ConfigHeader hdr;
     SystemConfig tmp;
-    if (fread(&hdr, sizeof(hdr), 1, fp) != 1 || hdr.magic != CONFIG_MAGIC || hdr.size != sizeof(SystemConfig) ||
-        fread(&tmp, sizeof(tmp), 1, fp) != 1 || cfg_crc32(&tmp, sizeof(tmp)) != hdr.crc32) {
+    config_set_defaults(&tmp);
+    if (fread(&hdr, sizeof(hdr), 1, fp) != 1 || hdr.magic != CONFIG_MAGIC ||
+        (hdr.size != sizeof(SystemConfig) && hdr.size != old_size) ||
+        fread(&tmp, hdr.size, 1, fp) != 1 || cfg_crc32(&tmp, hdr.size) != hdr.crc32) {
         fclose(fp); config_set_defaults(cfg); return false;
     }
     fclose(fp);

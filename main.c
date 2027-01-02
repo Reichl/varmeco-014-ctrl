@@ -195,9 +195,9 @@ int main(void) {
 
             float max_hg = fmaxf(hg1.active ? hg1.target_vl : 0.0f, hg2.active ? hg2.target_vl : 0.0f);
             /* Ungültiger WQ1-Vorlauffühler wird wie ein Kabelbruch behandelt: Ladepumpe vorsorglich auf 100 % */
-            wq_update_1s(&wq, &g_cfg, regel_temp(SENS_WQ1_VL), hal_get_temp(SENS_SP_KO),
+            wq_update_1s(&wq, &g_cfg, regel_temp(SENS_WQ1_VL), hal_get_temp(SENS_SP_KO), hal_get_temp_valid(SENS_SP_KO),
                          hal_get_temp(SENS_SP_KU), hal_get_temp_valid(SENS_SP_KU),
-                         hal_get_temp(SENS_SP_R1), hal_get_temp_valid(SENS_SP_R1),
+                         hal_get_temp(SENS_SP_R1),
                          hal_get_temp(SENS_SP_R2), t_soll, max_hg, hal_get_temp(SENS_WQ2_VL));
             solar_update_1s(&solar, &g_cfg, regel_temp(SENS_SOL_KOLL), regel_temp(SENS_SOL_VL), regel_temp(SENS_SP_R2), regel_temp(SENS_SP_KO));
 

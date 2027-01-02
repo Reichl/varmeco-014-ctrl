@@ -13,15 +13,15 @@ void wq_init(HeatSourceController *wq) {
 
 /* Regelt im 1-Sekunden-Takt die Pufferbeladung durch Holzvergaser (WQ1) und Wärmepumpe (WQ2) */
 void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
-                  float t_wq1_vl, float t_sp_ko, float t_sp_ku, bool t_sp_ku_valid,
-                  float t_sp_r1, bool t_sp_r1_valid, float t_sp_r2,
+                  float t_wq1_vl, float t_sp_ko, bool t_sp_ko_valid, float t_sp_ku, bool t_sp_ku_valid,
+                  float t_sp_r1, float t_sp_r2,
                   float t_ww_soll, float max_hg_vl_soll, float t_wq2_vl) {
     time_t now = time(NULL);
     struct tm local_now;
     wq->wq1_af = localtime_r(&now, &local_now) &&
                  wq1_af_should_request(cfg, (local_now.tm_wday + 6) % 7,
                                        local_now.tm_hour * 60 + local_now.tm_min,
-                                       t_sp_ku, t_sp_ku_valid, t_sp_r1, t_sp_r1_valid);
+                                       t_sp_ku, t_sp_ku_valid, t_sp_ko, t_sp_ko_valid);
 
     /* 1. Fühler-Plausibilitätsprüfung für den Holzvergaser (WQ1) */
     if (t_wq1_vl > SENSOR_OPEN_C) {
@@ -99,8 +99,8 @@ void wq_update_1s(HeatSourceController *wq, const SystemConfig *cfg,
 
 bool wq1_af_should_request(const SystemConfig *cfg, int weekday, int minute_of_day,
                            float t_sp_ku, bool t_sp_ku_valid,
-                           float t_sp_r1, bool t_sp_r1_valid) {
+                           float t_sp_ko, bool t_sp_ko_valid) {
     if (!config_wq1_window_active(cfg, weekday, minute_of_day)) return false;
     return (t_sp_ku_valid && t_sp_ku < cfg->wq1_min_ku) ||
-           (t_sp_r1_valid && t_sp_r1 < cfg->wq1_min_r1);
+           (t_sp_ko_valid && t_sp_ko < cfg->wq1_min_ko);
 }

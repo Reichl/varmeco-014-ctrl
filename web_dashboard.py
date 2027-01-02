@@ -120,7 +120,7 @@ function render(d) {
     card('Wärmequellen', pill(d.wq.wq1_on, 'Holzvergaser läuft', 'Holzvergaser aus'),
       row('Vorlauf', t(3)) + row('Rücklauf', t(4)) + row('Ladepumpe', d.wq.wq1_pwm + ' %') + bar(d.wq.wq1_pwm) +
       row('Anforderung (AF)', pill(d.wq.wq1_af)) + row(`Zeitfenster ${af.profile}`, `${af.on}–${af.off}`) +
-      row('Mindesttemp. Kuppel / R1', `${num(af.t_min_ku)} / ${num(af.t_min_r1)} °C`) +
+      row('Mindesttemp. Kuppel / Kopf', `${num(af.t_min_ku)} / ${num(af.t_min_ko)} °C`) +
       row('Wärmepumpe', pill(d.wq.wq2_req))) +
     circuit(1, d.hg1, 7, 8) + circuit(2, d.hg2, 9, 10);
 
